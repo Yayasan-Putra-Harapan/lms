@@ -133,7 +133,7 @@ export default function Dashboard() {
             <div className="flex flex-wrap gap-2">
               <Badge variant="default">Admin Yayasan</Badge>
               <Badge variant="secondary">Guru Aktif</Badge>
-              <Badge variant="outline">SMP Mitra</Badge>
+              <Badge variant="outline">SMP Putra Harapan</Badge>
               <Badge variant="destructive">Pelanggaran Terdeteksi</Badge>
             </div>
           </div>
@@ -160,9 +160,9 @@ export default function Dashboard() {
               value={selectValue}
               onValueChange={(val) => val && setSelectValue(val)}
               options={[
-                { value: "smp", label: "SMP Yayasan Mitra" },
-                { value: "sma", label: "SMA Yayasan Mitra" },
-                { value: "boarding", label: "Boarding School" },
+                { value: "smp", label: "SMP Putra Harapan" },
+                { value: "sma", label: "SMA Putra Harapan" },
+                { value: "boarding", label: "Putra Harapan Boarding School" },
               ]}
               helperText="Isolasi data akan otomatis disesuaikan dengan tenant sekolah terpilih."
             />

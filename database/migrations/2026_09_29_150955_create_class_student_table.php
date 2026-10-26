@@ -19,7 +19,7 @@ return new class extends Migration
 
             $table->foreign('student_class_id')->references('id')->on('student_classes')->cascadeOnDelete();
             $table->foreign('student_id')->references('id')->on('users')->cascadeOnDelete();
-            
+
             $table->unique(['student_class_id', 'student_id']);
         });
     }

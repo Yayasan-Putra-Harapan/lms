@@ -1,23 +1,36 @@
 export type UserRole = 'yayasan_admin' | 'school_admin' | 'teacher' | 'student';
 
+export interface School {
+    id: number;
+    kode_unit?: string;
+    nama_unit: string;
+    jenjang: string;
+    kepala_sekolah?: string | null;
+    is_aktif: boolean;
+    total_siswa?: number;
+    total_karyawan?: number;
+    total_classes?: number;
+}
+
 export interface User {
     id: number;
     name: string;
     email: string;
     role?: UserRole;
+    identifier?: string | null;
     school_id?: number | null;
     school_name?: string | null;
+    school?: School | null;
     avatar?: string | null;
     email_verified_at?: string | null;
     created_at?: string;
     updated_at?: string;
 }
 
-export interface School {
-    id: number;
-    name: string;
-    level: 'PG' | 'TK' | 'SD' | 'SMP' | 'SMA' | 'Boarding';
-    is_active: boolean;
+export interface AcademicYearInfo {
+    nama: string;
+    semester: string;
+    kode?: string;
 }
 
 export type PageProps<T extends Record<string, unknown> = Record<string, unknown>> = T & {

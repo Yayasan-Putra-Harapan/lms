@@ -2,7 +2,7 @@
 ## Learning Management System Yayasan Pendidikan (Pengembangan Penuh)
 
 **Versi:** 1.0 (Draf Awal)
-**Konteks:** Tugas Akhir, bagian dari pengembangan sistem terintegrasi untuk Yayasan Pendidikan Mitra
+**Konteks:** Tugas Akhir, bagian dari pengembangan sistem terintegrasi untuk Yayasan Putra Harapan
 **Catatan Cakupan:** Dokumen ini mencakup seluruh modul LMS yang akan dibangun. Modul Computer-Based Test (CBT), khususnya mekanisme state recovery dan deteksi perilaku mencurigakan, tetap menjadi objek penelitian akademik Tugas Akhir. Modul lain dibangun untuk kebutuhan fungsional sistem secara keseluruhan.
 
 ---

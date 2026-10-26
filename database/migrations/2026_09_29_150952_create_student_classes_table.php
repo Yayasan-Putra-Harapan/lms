@@ -21,7 +21,7 @@ return new class extends Migration
             $table->string('name');
             $table->string('level')->nullable();
             $table->timestamps();
-            
+
             // Note: foreign key for homeroom_teacher_id should be added after users table is migrated
             // We will define it manually here assuming users table already exists.
             $table->foreign('homeroom_teacher_id')->references('id')->on('users')->nullOnDelete();

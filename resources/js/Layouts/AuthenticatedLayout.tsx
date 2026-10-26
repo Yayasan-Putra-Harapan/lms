@@ -49,7 +49,7 @@ export function AuthenticatedLayout({
     name: "Pengguna LMS",
     email: "user@yayasan.sch.id",
     role: role,
-    school_name: "SMP Yayasan Mitra",
+    school_name: "SMP Putra Harapan",
   }
 
   const flash = props.flash

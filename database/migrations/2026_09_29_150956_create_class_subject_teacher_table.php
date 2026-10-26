@@ -21,7 +21,7 @@ return new class extends Migration
             $table->foreign('student_class_id')->references('id')->on('student_classes')->cascadeOnDelete();
             $table->foreign('subject_id')->references('id')->on('subjects')->cascadeOnDelete();
             $table->foreign('teacher_id')->references('id')->on('users')->cascadeOnDelete();
-            
+
             $table->unique(['student_class_id', 'subject_id', 'teacher_id'], 'cst_unique');
         });
     }
