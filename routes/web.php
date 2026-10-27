@@ -1,9 +1,12 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Http\Controllers\Admin\AttendanceController as AdminAttendanceController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Student\AttendanceController as StudentAttendanceController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
+use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceController;
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -36,20 +39,24 @@ Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
     ->middleware('auth')
     ->name('logout');
 
-// Authenticated Role Dashboards
+// Authenticated Role Dashboards & Modules
 Route::middleware(['auth'])->group(function () {
     // Admin Yayasan & Admin Sekolah
     Route::middleware('role:yayasan_admin,school_admin')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/attendance', [AdminAttendanceController::class, 'index'])->name('attendance.index');
     });
 
     // Guru / Pengawas
     Route::middleware('role:teacher')->prefix('teacher')->name('teacher.')->group(function () {
         Route::get('/dashboard', [TeacherDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/attendance', [TeacherAttendanceController::class, 'index'])->name('attendance.index');
+        Route::post('/attendance', [TeacherAttendanceController::class, 'store'])->name('attendance.store');
     });
 
     // Siswa
     Route::middleware('role:student')->prefix('student')->name('student.')->group(function () {
         Route::get('/dashboard', [StudentDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/attendance', [StudentAttendanceController::class, 'index'])->name('attendance.index');
     });
 });

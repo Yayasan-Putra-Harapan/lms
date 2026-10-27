@@ -38,4 +38,9 @@ class StudentClass extends Model
         return $this->belongsToMany(User::class, 'class_student', 'student_class_id', 'student_id')
             ->withTimestamps();
     }
+
+    public function attendances()
+    {
+        return $this->hasMany(Attendance::class);
+    }
 }

@@ -45,10 +45,10 @@ export default function Login({ status }: LoginProps) {
           </div>
           <div>
             <h1 className="text-xl font-bold tracking-tight text-foreground">
-              LMS Yayasan Putra Harapan
+              Learning Management System
             </h1>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Portal Akademik & Ujian Berbasis Komputer (CBT)
+              Yayasan Putra Harapan Purwokerto
             </p>
           </div>
         </div>

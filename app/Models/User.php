@@ -62,4 +62,14 @@ class User extends Authenticatable
         return $this->belongsToMany(StudentClass::class, 'class_student', 'student_id', 'student_class_id')
             ->withTimestamps();
     }
+
+    public function homeroomClass()
+    {
+        return $this->hasOne(StudentClass::class, 'homeroom_teacher_id');
+    }
+
+    public function attendanceRecords()
+    {
+        return $this->hasMany(AttendanceRecord::class, 'student_id');
+    }
 }

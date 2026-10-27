@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             AcademicYearSeeder::class,
             SubjectSeeder::class,
             UserAndClassSeeder::class,
+            AttendanceSeeder::class,
         ]);
     }
 }
