@@ -63,6 +63,81 @@ class UserAndClassSeeder extends Seeder
             ]
         );
 
+        $pg = School::where('kode_unit', 'KB-01')->first();
+        if ($pg) {
+            User::updateOrCreate(
+                ['email' => 'admin.playgroup@putraharapan.sch.id'],
+                [
+                    'name' => 'Admin Playgroup Putra Harapan',
+                    'password' => $defaultPassword,
+                    'role' => UserRole::SchoolAdmin,
+                    'identifier' => 'ADM-PG-001',
+                    'school_id' => $pg->id,
+                    'mdm_id' => 1004,
+                ]
+            );
+        }
+
+        $tk = School::where('kode_unit', 'TK-01')->first();
+        if ($tk) {
+            User::updateOrCreate(
+                ['email' => 'admin.tk@putraharapan.sch.id'],
+                [
+                    'name' => 'Admin TK Putra Harapan',
+                    'password' => $defaultPassword,
+                    'role' => UserRole::SchoolAdmin,
+                    'identifier' => 'ADM-TK-001',
+                    'school_id' => $tk->id,
+                    'mdm_id' => 1005,
+                ]
+            );
+        }
+
+        $sd = School::where('kode_unit', 'SD-01')->first();
+        if ($sd) {
+            User::updateOrCreate(
+                ['email' => 'admin.sd@putraharapan.sch.id'],
+                [
+                    'name' => 'Admin SD Putra Harapan',
+                    'password' => $defaultPassword,
+                    'role' => UserRole::SchoolAdmin,
+                    'identifier' => 'ADM-SD-001',
+                    'school_id' => $sd->id,
+                    'mdm_id' => 1006,
+                ]
+            );
+        }
+
+        $smpBrd = School::where('kode_unit', 'SMP-BRD')->first();
+        if ($smpBrd) {
+            User::updateOrCreate(
+                ['email' => 'admin.smpbrd@putraharapan.sch.id'],
+                [
+                    'name' => 'Admin SMP Boarding Putra Harapan',
+                    'password' => $defaultPassword,
+                    'role' => UserRole::SchoolAdmin,
+                    'identifier' => 'ADM-SMPBRD-001',
+                    'school_id' => $smpBrd->id,
+                    'mdm_id' => 1007,
+                ]
+            );
+        }
+
+        $smaBrd = School::where('kode_unit', 'SMA-BRD')->first();
+        if ($smaBrd) {
+            User::updateOrCreate(
+                ['email' => 'admin.smabrd@putraharapan.sch.id'],
+                [
+                    'name' => 'Admin SMA Boarding Putra Harapan',
+                    'password' => $defaultPassword,
+                    'role' => UserRole::SchoolAdmin,
+                    'identifier' => 'ADM-SMABRD-001',
+                    'school_id' => $smaBrd->id,
+                    'mdm_id' => 1008,
+                ]
+            );
+        }
+
         // 3. Guru SMP
         $guruBudi = User::updateOrCreate(
             ['email' => 'budi.guru@putraharapan.sch.id'],
@@ -268,16 +343,28 @@ class UserAndClassSeeder extends Seeder
                 ['student_class_id' => $kelas7A->id, 'subject_id' => $mtkSmp->id, 'teacher_id' => $guruBudi->id],
                 ['updated_at' => now(), 'created_at' => now()]
             );
+            DB::table('class_subject_teacher')->updateOrInsert(
+                ['student_class_id' => $kelas7B->id, 'subject_id' => $mtkSmp->id, 'teacher_id' => $guruBudi->id],
+                ['updated_at' => now(), 'created_at' => now()]
+            );
         }
         if ($ipaSmp) {
             DB::table('class_subject_teacher')->updateOrInsert(
                 ['student_class_id' => $kelas7A->id, 'subject_id' => $ipaSmp->id, 'teacher_id' => $guruSiti->id],
                 ['updated_at' => now(), 'created_at' => now()]
             );
+            DB::table('class_subject_teacher')->updateOrInsert(
+                ['student_class_id' => $kelas7B->id, 'subject_id' => $ipaSmp->id, 'teacher_id' => $guruSiti->id],
+                ['updated_at' => now(), 'created_at' => now()]
+            );
         }
         if ($bigSmp) {
             DB::table('class_subject_teacher')->updateOrInsert(
                 ['student_class_id' => $kelas7A->id, 'subject_id' => $bigSmp->id, 'teacher_id' => $guruAhmad->id],
+                ['updated_at' => now(), 'created_at' => now()]
+            );
+            DB::table('class_subject_teacher')->updateOrInsert(
+                ['student_class_id' => $kelas8A->id, 'subject_id' => $bigSmp->id, 'teacher_id' => $guruAhmad->id],
                 ['updated_at' => now(), 'created_at' => now()]
             );
         }
@@ -291,16 +378,28 @@ class UserAndClassSeeder extends Seeder
                 ['student_class_id' => $kelas10Mipa1->id, 'subject_id' => $fisSma->id, 'teacher_id' => $guruHendro->id],
                 ['updated_at' => now(), 'created_at' => now()]
             );
+            DB::table('class_subject_teacher')->updateOrInsert(
+                ['student_class_id' => $kelas11Mipa1->id, 'subject_id' => $fisSma->id, 'teacher_id' => $guruHendro->id],
+                ['updated_at' => now(), 'created_at' => now()]
+            );
         }
         if ($bioSma) {
             DB::table('class_subject_teacher')->updateOrInsert(
                 ['student_class_id' => $kelas10Mipa1->id, 'subject_id' => $bioSma->id, 'teacher_id' => $guruDewi->id],
                 ['updated_at' => now(), 'created_at' => now()]
             );
+            DB::table('class_subject_teacher')->updateOrInsert(
+                ['student_class_id' => $kelas10Ips1->id, 'subject_id' => $bioSma->id, 'teacher_id' => $guruDewi->id],
+                ['updated_at' => now(), 'created_at' => now()]
+            );
         }
         if ($mtkpSma) {
             DB::table('class_subject_teacher')->updateOrInsert(
                 ['student_class_id' => $kelas10Mipa1->id, 'subject_id' => $mtkpSma->id, 'teacher_id' => $guruRahmat->id],
+                ['updated_at' => now(), 'created_at' => now()]
+            );
+            DB::table('class_subject_teacher')->updateOrInsert(
+                ['student_class_id' => $kelas11Mipa1->id, 'subject_id' => $mtkpSma->id, 'teacher_id' => $guruRahmat->id],
                 ['updated_at' => now(), 'created_at' => now()]
             );
         }

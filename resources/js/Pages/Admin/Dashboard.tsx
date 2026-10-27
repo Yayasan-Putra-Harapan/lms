@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Head } from "@inertiajs/react"
+import { Head, Link } from "@inertiajs/react"
 import { AdminLayout } from "@/Layouts/AdminLayout"
 import {
   Building2,
@@ -10,8 +10,15 @@ import {
   CheckCircle,
   Clock,
   Sparkles,
+  UserCheck,
+  Search,
+  ArrowRight,
+  ShieldCheck,
+  Plus,
+  Pencil,
 } from "lucide-react"
 import { Badge } from "@/components/Badge"
+import { Button } from "@/components/Button"
 import {
   Table,
   TableBody,
@@ -42,6 +49,32 @@ interface ClassData {
   students_count: number
 }
 
+interface TeacherData {
+  id: number
+  name: string
+  email: string
+  identifier: string
+  school_id: number | null
+  school_name?: string
+  is_homeroom: boolean
+  homeroom_class?: {
+    id: number
+    name: string
+    level: string
+  } | null
+  teaching_subjects: string[]
+  teaching_classes: string[]
+  assignments: Array<{
+    id: number
+    subject_name: string
+    subject_code: string
+    class_name: string
+    class_level: string
+  }>
+  total_classes_taught: number
+  total_subjects_taught: number
+}
+
 interface AdminDashboardProps {
   stats: {
     total_schools: number
@@ -52,6 +85,7 @@ interface AdminDashboardProps {
   }
   schools: SchoolData[]
   recentClasses: ClassData[]
+  teachers?: TeacherData[]
   activeAcademicYear?: {
     nama: string
     semester: string
@@ -64,9 +98,41 @@ export default function AdminDashboard({
   stats,
   schools,
   recentClasses,
+  teachers = [],
   activeAcademicYear,
   isYayasanAdmin,
 }: AdminDashboardProps) {
+  const [teacherSearch, setTeacherSearch] = React.useState("")
+  const [teacherRoleFilter, setTeacherRoleFilter] = React.useState<"all" | "homeroom" | "subject">("all")
+
+  // Filtered teachers list for dashboard view
+  const filteredTeachers = React.useMemo(() => {
+    return teachers.filter((teacher) => {
+      if (teacherRoleFilter === "homeroom" && !teacher.is_homeroom) return false
+      if (teacherRoleFilter === "subject" && teacher.is_homeroom) return false
+
+      if (!teacherSearch.trim()) return true
+      const term = teacherSearch.toLowerCase()
+      return (
+        teacher.name.toLowerCase().includes(term) ||
+        teacher.email.toLowerCase().includes(term) ||
+        teacher.identifier.toLowerCase().includes(term) ||
+        teacher.teaching_subjects.some((s) => s.toLowerCase().includes(term)) ||
+        teacher.teaching_classes.some((c) => c.toLowerCase().includes(term)) ||
+        (teacher.homeroom_class?.name && teacher.homeroom_class.name.toLowerCase().includes(term))
+      )
+    })
+  }, [teachers, teacherRoleFilter, teacherSearch])
+
+  const getInitials = (name: string) => {
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .slice(0, 2)
+      .join("")
+      .toUpperCase()
+  }
+
   return (
     <AdminLayout
       title={isYayasanAdmin ? "Dashboard Administrator Yayasan" : "Dashboard Administrator Unit Sekolah"}
@@ -101,7 +167,7 @@ export default function AdminDashboard({
           <p className="text-sm text-muted-foreground max-w-2xl">
             {isYayasanAdmin
               ? "Informasi disinkronkan dengan Master Data Management (MDM). Seluruh modul (Presensi, Bank Soal, CBT, dan Nilai) beroperasi secara terisolasi per sekolah."
-              : "Kelola data operasional sekolah Anda, rekap presensi harian, dan pantau sesi ujian CBT siswa."}
+              : "Kelola data operasional sekolah Anda, pantau tenaga pendidik, rekap presensi harian siswa, dan pantau sesi ujian CBT."}
           </p>
         </div>
       </div>
@@ -118,7 +184,7 @@ export default function AdminDashboard({
               {stats.total_schools} Unit
             </div>
             <p className="text-xs text-muted-foreground">
-              SMP & SMA Putra Harapan
+              {schools[0]?.nama_unit || "SMP & SMA Putra Harapan"}
             </p>
           </div>
           <div className="size-10 rounded-lg bg-muted text-primary flex items-center justify-center">
@@ -127,61 +193,282 @@ export default function AdminDashboard({
         </div>
 
         {/* Guru */}
-        <div className="rounded-xl border border-border bg-card p-5 shadow-xs flex items-center justify-between">
+        <Link
+          href="/admin/teachers"
+          className="rounded-xl border border-border bg-card p-5 shadow-xs flex items-center justify-between hover:border-primary/50 hover:shadow-xs transition-all group"
+        >
           <div className="space-y-1">
-            <span className="text-xs font-medium text-muted-foreground">
+            <span className="text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors">
               Tenaga Pendidik / Guru
             </span>
             <div className="text-2xl font-bold tracking-tight text-foreground">
               {stats.total_teachers} Orang
             </div>
             <p className="text-xs text-muted-foreground">
-              Terdaftar di basis data
+              Kelola penugasan mengajar &rarr;
             </p>
           </div>
-          <div className="size-10 rounded-lg bg-muted text-primary flex items-center justify-center">
+          <div className="size-10 rounded-lg bg-muted text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
             <Users className="size-5" />
           </div>
-        </div>
+        </Link>
 
-        {/* Siswa */}
-        <div className="rounded-xl border border-border bg-card p-5 shadow-xs flex items-center justify-between">
+        {/* Siswa & Rombel */}
+        <Link
+          href="/admin/classes"
+          className="rounded-xl border border-border bg-card p-5 shadow-xs flex items-center justify-between hover:border-primary/50 hover:shadow-xs transition-all group"
+        >
           <div className="space-y-1">
-            <span className="text-xs font-medium text-muted-foreground">
+            <span className="text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors">
               Total Siswa Terdaftar
             </span>
             <div className="text-2xl font-bold tracking-tight text-foreground">
               {stats.total_students} Siswa
             </div>
             <p className="text-xs text-muted-foreground">
-              Terdistribusi di {stats.total_classes} rombel
+              Di {stats.total_classes} rombel kelas &rarr;
             </p>
           </div>
-          <div className="size-10 rounded-lg bg-muted text-primary flex items-center justify-center">
+          <div className="size-10 rounded-lg bg-muted text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
             <GraduationCap className="size-5" />
           </div>
-        </div>
+        </Link>
 
         {/* Mata Pelajaran */}
-        <div className="rounded-xl border border-border bg-card p-5 shadow-xs flex items-center justify-between">
+        <Link
+          href="/admin/subjects"
+          className="rounded-xl border border-border bg-card p-5 shadow-xs flex items-center justify-between hover:border-primary/50 hover:shadow-xs transition-all group"
+        >
           <div className="space-y-1">
-            <span className="text-xs font-medium text-muted-foreground">
+            <span className="text-xs font-medium text-muted-foreground group-hover:text-primary transition-colors">
               Mata Pelajaran
             </span>
             <div className="text-2xl font-bold tracking-tight text-foreground">
               {stats.total_subjects} Mapel
             </div>
             <p className="text-xs text-muted-foreground">
-              Kurikulum aktif
+              Kurikulum semester aktif &rarr;
             </p>
           </div>
-          <div className="size-10 rounded-lg bg-muted text-primary flex items-center justify-center">
+          <div className="size-10 rounded-lg bg-muted text-primary flex items-center justify-center group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
             <BookOpen className="size-5" />
           </div>
+        </Link>
+      </div>
+
+      {/* Prominent Section: Data Guru & Penugasan Mengajar */}
+      <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden space-y-0">
+        <div className="p-5 border-b border-border flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <h3 className="text-base font-bold tracking-tight text-foreground">
+                Data Tenaga Pendidik & Penugasan Mengajar
+              </h3>
+              <Badge variant="secondary" className="text-xs">
+                {teachers.length} Guru
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Daftar seluruh guru sekolah, status wali kelas, dan mata pelajaran yang diampu
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            {/* Filter Pills */}
+            <div className="inline-flex p-1 rounded-lg bg-muted/60 border border-border gap-1 text-xs">
+              <button
+                type="button"
+                onClick={() => setTeacherRoleFilter("all")}
+                className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                  teacherRoleFilter === "all"
+                    ? "bg-background text-foreground shadow-2xs font-semibold"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Semua ({teachers.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setTeacherRoleFilter("homeroom")}
+                className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                  teacherRoleFilter === "homeroom"
+                    ? "bg-background text-foreground shadow-2xs font-semibold"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Wali Kelas ({teachers.filter((t) => t.is_homeroom).length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setTeacherRoleFilter("subject")}
+                className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                  teacherRoleFilter === "subject"
+                    ? "bg-background text-foreground shadow-2xs font-semibold"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Guru Mapel ({teachers.filter((t) => !t.is_homeroom).length})
+              </button>
+            </div>
+
+            {/* Quick Search */}
+            <div className="relative w-full sm:w-56">
+              <Search className="absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
+              <input
+                type="text"
+                placeholder="Cari nama, NIP, mapel..."
+                value={teacherSearch}
+                onChange={(e) => setTeacherSearch(e.target.value)}
+                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
+              />
+            </div>
+
+            {/* Link to Add Teacher and Full Management */}
+            <div className="flex items-center gap-2">
+              <Link href="/admin/teachers?action=create">
+                <Button size="xs" className="gap-1 text-xs shrink-0 font-semibold shadow-2xs">
+                  <Plus className="size-3" />
+                  <span>Tambah Guru</span>
+                </Button>
+              </Link>
+              <Link href="/admin/teachers">
+                <Button size="xs" variant="outline" className="gap-1 text-xs shrink-0">
+                  <span>Kelola Semua</span>
+                  <ArrowRight className="size-3" />
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* Teachers Table */}
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-12 text-center">No</TableHead>
+                <TableHead>Guru & Identitas</TableHead>
+                {isYayasanAdmin && <TableHead>Unit Sekolah</TableHead>}
+                <TableHead>Peran / Wali Kelas</TableHead>
+                <TableHead>Mata Pelajaran yang Diampu</TableHead>
+                <TableHead>Rombel Kelas yang Diajar</TableHead>
+                <TableHead className="text-center">Beban Mengajar</TableHead>
+                <TableHead className="text-right">Aksi</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredTeachers.length === 0 ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={isYayasanAdmin ? 8 : 7}
+                    className="text-center py-8 text-xs text-muted-foreground"
+                  >
+                    Tidak ada data guru yang cocok dengan filter.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredTeachers.map((teacher, index) => (
+                  <TableRow key={teacher.id}>
+                    <TableCell className="text-center font-mono text-xs text-muted-foreground">
+                      {index + 1}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <div className="size-8 rounded-full bg-primary/10 text-primary font-bold text-xs flex items-center justify-center shrink-0">
+                          {getInitials(teacher.name)}
+                        </div>
+                        <div>
+                          <span className="font-semibold text-xs text-foreground block">
+                            {teacher.name}
+                          </span>
+                          <span className="text-[11px] text-muted-foreground font-mono block">
+                            NIP: {teacher.identifier}
+                          </span>
+                          <span className="text-[11px] text-muted-foreground block">
+                            {teacher.email}
+                          </span>
+                        </div>
+                      </div>
+                    </TableCell>
+
+                    {isYayasanAdmin && (
+                      <TableCell>
+                        <Badge variant="outline" className="text-[11px]">
+                          {teacher.school_name || "-"}
+                        </Badge>
+                      </TableCell>
+                    )}
+
+                    <TableCell>
+                      {teacher.is_homeroom && teacher.homeroom_class ? (
+                        <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-primary/10 text-primary border border-primary/20 text-xs font-semibold">
+                          <UserCheck className="size-3.5" />
+                          <span>Wali {teacher.homeroom_class.name}</span>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-muted-foreground inline-flex items-center gap-1.5">
+                          <span className="size-1.5 rounded-full bg-muted-foreground/60" />
+                          Guru Mapel
+                        </span>
+                      )}
+                    </TableCell>
+
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1 max-w-xs">
+                        {teacher.teaching_subjects.length === 0 ? (
+                          <span className="text-xs text-muted-foreground italic">
+                            Belum ada mapel
+                          </span>
+                        ) : (
+                          teacher.teaching_subjects.map((sub, idx) => (
+                            <Badge key={idx} variant="secondary" className="text-[11px]">
+                              {sub}
+                            </Badge>
+                          ))
+                        )}
+                      </div>
+                    </TableCell>
+
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1 max-w-xs">
+                        {teacher.teaching_classes.length === 0 ? (
+                          <span className="text-xs text-muted-foreground italic">-</span>
+                        ) : (
+                          teacher.teaching_classes.map((cls, idx) => (
+                            <Badge key={idx} variant="outline" className="text-[11px]">
+                              {cls}
+                            </Badge>
+                          ))
+                        )}
+                      </div>
+                    </TableCell>
+
+                    <TableCell className="text-center">
+                      <span className="text-xs font-semibold text-foreground block">
+                        {teacher.total_classes_taught} Rombel
+                      </span>
+                      <span className="text-[10px] text-muted-foreground block">
+                        {teacher.total_subjects_taught} Mapel
+                      </span>
+                    </TableCell>
+
+                    <TableCell className="text-right">
+                      <Link href="/admin/teachers">
+                        <Button size="xs" variant="outline" className="text-xs gap-1">
+                          <Pencil className="size-3" />
+                          <span>Edit</span>
+                        </Button>
+                      </Link>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
         </div>
       </div>
 
-      {/* Main Grid: Data Tabel Unit Sekolah & Rombel */}
+      {/* Secondary Grid: Unit Sekolah & Rombel Kelas */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Unit Sekolah Table */}
         <div className="lg:col-span-7 rounded-xl border border-border bg-card p-5 shadow-xs space-y-4">
@@ -262,20 +549,29 @@ export default function AdminDashboard({
                 Alokasi kelas pada semester ini
               </p>
             </div>
-            <Badge variant="secondary" className="text-xs">
-              {recentClasses.length} Kelas
-            </Badge>
+            <div className="flex items-center gap-2">
+              <Badge variant="secondary" className="text-xs">
+                {recentClasses.length} Kelas
+              </Badge>
+              <Link href="/admin/classes">
+                <Button size="xs" variant="ghost" className="text-xs gap-1 h-7 px-2">
+                  <span>Semua</span>
+                  <ArrowRight className="size-3" />
+                </Button>
+              </Link>
+            </div>
           </div>
 
           <div className="space-y-2">
             {recentClasses.map((cls) => (
-              <div
+              <Link
                 key={cls.id}
-                className="p-3 rounded-lg border border-border bg-muted/20 hover:bg-muted/40 transition-colors flex items-center justify-between"
+                href={`/admin/classes/${cls.id}`}
+                className="p-3 rounded-lg border border-border bg-muted/20 hover:bg-muted/40 hover:border-primary/40 transition-all flex items-center justify-between group cursor-pointer"
               >
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-sm text-foreground">
+                    <span className="font-semibold text-sm text-foreground group-hover:text-primary transition-colors">
                       {cls.name}
                     </span>
                     {cls.school_name && (
@@ -288,10 +584,13 @@ export default function AdminDashboard({
                     Wali: <span className="text-foreground">{cls.homeroom_teacher}</span>
                   </p>
                 </div>
-                <Badge variant="outline" className="text-xs">
-                  {cls.students_count} Siswa
-                </Badge>
-              </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="text-xs">
+                    {cls.students_count} Siswa
+                  </Badge>
+                  <ArrowRight className="size-3 text-muted-foreground group-hover:text-primary transition-colors" />
+                </div>
+              </Link>
             ))}
           </div>
         </div>

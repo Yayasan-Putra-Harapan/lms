@@ -22,6 +22,7 @@ export interface NavItem {
   icon: React.ComponentType<{ className?: string }>
   badge?: string | number
   active?: boolean
+  disabled?: boolean
 }
 
 export interface AuthenticatedLayoutProps {
@@ -118,12 +119,12 @@ export function AuthenticatedLayout({
             </div>
             <div>
               <div className="font-semibold text-sm leading-tight tracking-tight">
-                LMS Yayasan
+                LMS Putra Harapan
               </div>
               <div className="text-[11px] text-muted-foreground flex items-center gap-1">
                 <Building2 className="size-3" />
                 <span className="truncate max-w-[140px]">
-                  {user.school_name || "Yayasan Pendidikan"}
+                  {user.school_name || "Yayasan Putra Harapan"}
                 </span>
               </div>
             </div>
@@ -148,6 +149,29 @@ export function AuthenticatedLayout({
                 : currentPath.startsWith(item.href) && item.href !== "#"
 
             const Icon = item.icon
+
+            if (item.disabled) {
+              return (
+                <div
+                  key={index}
+                  className="flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium text-muted-foreground/50 cursor-not-allowed select-none"
+                  title="Modul ini akan tersedia pada tahap pengembangan berikutnya"
+                >
+                  <div className="flex items-center gap-3">
+                    <Icon className="size-4 text-muted-foreground/40" />
+                    <span className="text-muted-foreground/60">{item.title}</span>
+                  </div>
+                  {item.badge !== undefined && (
+                    <Badge
+                      variant="outline"
+                      className="text-[9px] px-1.5 py-0 text-muted-foreground/60 border-border/50"
+                    >
+                      {item.badge}
+                    </Badge>
+                  )}
+                </div>
+              )
+            }
 
             return (
               <Link

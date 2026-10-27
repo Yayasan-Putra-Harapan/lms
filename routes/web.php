@@ -2,7 +2,10 @@
 
 use App\Enums\UserRole;
 use App\Http\Controllers\Admin\AttendanceController as AdminAttendanceController;
+use App\Http\Controllers\Admin\ClassController as AdminClassController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\SubjectController as AdminSubjectController;
+use App\Http\Controllers\Admin\TeacherController as AdminTeacherController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Student\AttendanceController as StudentAttendanceController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
@@ -44,6 +47,27 @@ Route::middleware(['auth'])->group(function () {
     // Admin Yayasan & Admin Sekolah
     Route::middleware('role:yayasan_admin,school_admin')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
+
+        // Manajemen Guru
+        Route::get('/teachers', [AdminTeacherController::class, 'index'])->name('teachers.index');
+        Route::post('/teachers', [AdminTeacherController::class, 'store'])->name('teachers.store');
+        Route::put('/teachers/{user}', [AdminTeacherController::class, 'update'])->name('teachers.update');
+
+        // Manajemen Rombel / Kelas
+        Route::get('/classes', [AdminClassController::class, 'index'])->name('classes.index');
+        Route::post('/classes', [AdminClassController::class, 'store'])->name('classes.store');
+        Route::get('/classes/{class}', [AdminClassController::class, 'show'])->name('classes.show');
+        Route::put('/classes/{class}', [AdminClassController::class, 'update'])->name('classes.update');
+        Route::post('/classes/{class}/students', [AdminClassController::class, 'addStudent'])->name('classes.students.add');
+        Route::delete('/classes/{class}/students/{user}', [AdminClassController::class, 'removeStudent'])->name('classes.students.remove');
+        Route::post('/classes/{class}/assignments', [AdminClassController::class, 'assignSubject'])->name('classes.assignments.store');
+        Route::delete('/classes/{class}/assignments/{assignment}', [AdminClassController::class, 'removeSubject'])->name('classes.assignments.destroy');
+
+        // Manajemen Mata Pelajaran
+        Route::get('/subjects', [AdminSubjectController::class, 'index'])->name('subjects.index');
+        Route::post('/subjects', [AdminSubjectController::class, 'store'])->name('subjects.store');
+        Route::put('/subjects/{subject}', [AdminSubjectController::class, 'update'])->name('subjects.update');
+
         Route::get('/attendance', [AdminAttendanceController::class, 'index'])->name('attendance.index');
     });
 

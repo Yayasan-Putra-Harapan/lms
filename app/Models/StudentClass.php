@@ -43,4 +43,9 @@ class StudentClass extends Model
     {
         return $this->hasMany(Attendance::class);
     }
+
+    public function teachingAssignments()
+    {
+        return $this->hasMany(ClassSubjectTeacher::class, 'student_class_id');
+    }
 }

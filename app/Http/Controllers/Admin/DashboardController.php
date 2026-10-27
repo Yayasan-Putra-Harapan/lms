@@ -91,10 +91,64 @@ class DashboardController extends Controller
                 'students_count' => $class->students()->count(),
             ]);
 
+        $teachers = User::where('role', UserRole::Teacher)
+            ->with([
+                'school',
+                'homeroomClass',
+                'teachingAssignments.subject',
+                'teachingAssignments.studentClass',
+            ])
+            ->when(! $isYayasanAdmin, fn ($query) => $query->where('school_id', $user->school_id))
+            ->get()
+            ->map(function (User $teacher) {
+                $teachingSubjects = $teacher->teachingAssignments
+                    ->map(fn ($ta) => $ta->subject?->name)
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->all();
+
+                $teachingClasses = $teacher->teachingAssignments
+                    ->map(fn ($ta) => $ta->studentClass?->name)
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->all();
+
+                $assignments = $teacher->teachingAssignments->map(fn ($ta) => [
+                    'id' => $ta->id,
+                    'subject_name' => $ta->subject?->name,
+                    'subject_code' => $ta->subject?->code,
+                    'class_name' => $ta->studentClass?->name,
+                    'class_level' => $ta->studentClass?->level,
+                ])->values()->all();
+
+                return [
+                    'id' => $teacher->id,
+                    'name' => $teacher->name,
+                    'email' => $teacher->email,
+                    'identifier' => $teacher->identifier ?? '-',
+                    'school_id' => $teacher->school_id,
+                    'school_name' => $teacher->school?->nama_unit,
+                    'is_homeroom' => ! is_null($teacher->homeroomClass),
+                    'homeroom_class' => $teacher->homeroomClass ? [
+                        'id' => $teacher->homeroomClass->id,
+                        'name' => $teacher->homeroomClass->name,
+                        'level' => $teacher->homeroomClass->level,
+                    ] : null,
+                    'teaching_subjects' => $teachingSubjects,
+                    'teaching_classes' => $teachingClasses,
+                    'assignments' => $assignments,
+                    'total_classes_taught' => count($teachingClasses),
+                    'total_subjects_taught' => count($teachingSubjects),
+                ];
+            });
+
         return Inertia::render('Admin/Dashboard', [
             'stats' => $stats,
             'schools' => $schools,
             'recentClasses' => $recentClasses,
+            'teachers' => $teachers,
             'activeAcademicYear' => $activeAcademicYear ? [
                 'nama' => $activeAcademicYear->nama,
                 'semester' => $activeAcademicYear->semester,

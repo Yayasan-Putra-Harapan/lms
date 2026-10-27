@@ -72,4 +72,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(AttendanceRecord::class, 'student_id');
     }
+
+    public function teachingAssignments()
+    {
+        return $this->hasMany(ClassSubjectTeacher::class, 'teacher_id');
+    }
 }

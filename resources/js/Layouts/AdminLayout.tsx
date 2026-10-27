@@ -3,6 +3,9 @@ import { AuthenticatedLayout, NavItem } from "@/Layouts/AuthenticatedLayout"
 import {
   LayoutDashboard,
   RefreshCw,
+  Users,
+  GraduationCap,
+  BookOpen,
   CalendarCheck,
   FileSpreadsheet,
   ClipboardList,
@@ -32,10 +35,19 @@ export function AdminLayout({
       icon: LayoutDashboard,
     },
     {
-      title: "Sinkronisasi MDM",
-      href: "/admin/mdm-sync",
-      icon: RefreshCw,
-      badge: "Sync",
+      title: "Manajemen Guru",
+      href: "/admin/teachers",
+      icon: Users,
+    },
+    {
+      title: "Manajemen Kelas",
+      href: "/admin/classes",
+      icon: GraduationCap,
+    },
+    {
+      title: "Mata Pelajaran",
+      href: "/admin/subjects",
+      icon: BookOpen,
     },
     {
       title: "Rekap Presensi",
@@ -43,24 +55,25 @@ export function AdminLayout({
       icon: CalendarCheck,
     },
     {
-      title: "Rekap Nilai & Rapor",
-      href: "/admin/grades",
-      icon: FileSpreadsheet,
+      title: "Sinkronisasi MDM",
+      href: "#",
+      icon: RefreshCw,
+      badge: "Integrasi",
+      disabled: true,
     },
     {
-      title: "Manajemen CBT",
-      href: "/admin/cbt",
+      title: "Modul CBT",
+      href: "#",
       icon: ClipboardList,
+      badge: "Fase TA",
+      disabled: true,
     },
     {
-      title: "Data Sekolah",
-      href: "/admin/schools",
-      icon: Building,
-    },
-    {
-      title: "Pengaturan",
-      href: "/admin/settings",
-      icon: Settings,
+      title: "Kalkulasi Nilai",
+      href: "#",
+      icon: FileSpreadsheet,
+      badge: "Segera",
+      disabled: true,
     },
   ]
 
