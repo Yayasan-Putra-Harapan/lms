@@ -24,13 +24,18 @@ class AttendanceSeeder extends Seeder
 
         $classes = StudentClass::with(['students', 'homeroomTeacher'])->get();
 
-        // 5 tanggal hari sekolah terakhir (excluding weekends if necessary, or recent consecutive days)
-        $dates = [
-            Carbon::today()->subDays(4)->toDateString(),
-            Carbon::today()->subDays(3)->toDateString(),
-            Carbon::today()->subDays(2)->toDateString(),
-            Carbon::today()->subDays(1)->toDateString(),
-            Carbon::today()->toDateString(),
+        // Variasi catatan sesi presensi yang realistis
+        $sampleNotes = [
+            'Pembelajaran berjalan kondusif, seluruh siswa hadir tepat waktu.',
+            'Kegiatan literasi dan doa pagi dipimpin oleh ketua kelas.',
+            'Upacara bendera hari Senin dan pembinaan wali kelas.',
+            'Pembelajaran aktif, diskusi kelompok materi kurikulum berjalan lancar.',
+            'Seluruh siswa mengikuti kegiatan tadarus/renungan pagi bersama.',
+            'Pemberian bimbingan motivasi belajar menghadapi asesmen tengah semester.',
+            'Pembelajaran di laboratorium komputer, presensi tertib.',
+            'Bimbingan wali kelas tentang kedisiplinan dan kebersihan kelas.',
+            'Kegiatan senam pagi dan jumat bersih bersama wali kelas.',
+            'Kegiatan belajar mengajar normal, penugasan kelompok dikerjakan baik.',
         ];
 
         foreach ($classes as $class) {
@@ -38,15 +43,34 @@ class AttendanceSeeder extends Seeder
                 continue;
             }
 
+            // Untuk Kelas 7-A: Buat data presensi lengkap semester ini (sejak awal semester Juli 2026 s/d hari ini 10 Nov 2026)
+            // Untuk kelas lain: Buat data presensi 10 hari sekolah terakhir
+            $dates = [];
+
+            if ($class->name === 'Kelas 7-A') {
+                // Hari sekolah (Senin - Jumat) dari 21 Juli 2026 sampai hari ini (10 November 2026)
+                $startDate = Carbon::create(2026, 7, 21);
+                $endDate = Carbon::today(); // 2026-11-10
+
+                for ($date = $startDate->copy(); $date->lte($endDate); $date->addDay()) {
+                    if (! $date->isWeekend()) {
+                        $dates[] = $date->toDateString();
+                    }
+                }
+            } else {
+                // 10 hari sekolah terakhir untuk kelas lainnya
+                $checkDate = Carbon::today();
+                while (count($dates) < 10) {
+                    if (! $checkDate->isWeekend()) {
+                        $dates[] = $checkDate->toDateString();
+                    }
+                    $checkDate->subDay();
+                }
+                $dates = array_reverse($dates);
+            }
+
             foreach ($dates as $index => $date) {
-                $sessionNotes = match ($index) {
-                    0 => 'Pembelajaran berjalan kondusif, materi semester gasal dimulai.',
-                    1 => 'Seluruh siswa mengikuti kegiatan literasi pagi dengan tertib.',
-                    2 => 'Siswa berpartisipasi aktif dalam kegiatan belajar mengajar.',
-                    3 => 'Kegiatan bimbingan belajar wali kelas dan motivasi belajar.',
-                    4 => 'Presensi harian terjadwal, upacara bendera dan pembelajaran normal.',
-                    default => 'Presensi harian tercatat.',
-                };
+                $sessionNotes = $sampleNotes[$index % count($sampleNotes)];
 
                 $attendance = Attendance::updateOrCreate(
                     [
@@ -61,19 +85,22 @@ class AttendanceSeeder extends Seeder
                 );
 
                 foreach ($class->students as $studentIndex => $student) {
-                    // Beri variasi realistis (kebanyakan hadir, sesekali sakit / izin)
+                    // Pola kehadiran realistis:
+                    // 90% Hadir, 5% Sakit, 3% Izin, 2% Alfa
+                    $seed = ($studentIndex * 13 + $index * 7) % 100;
+
                     $status = AttendanceStatus::Present;
                     $notes = null;
 
-                    if ($studentIndex === 1 && $index === 1) {
+                    if ($seed === 3 || $seed === 17) {
                         $status = AttendanceStatus::Sick;
-                        $notes = 'Surat dokter: Sakit demam';
-                    } elseif ($studentIndex === 3 && $index === 2) {
+                        $notes = 'Surat dokter: Sakit flu/demam';
+                    } elseif ($seed === 28 || $seed === 42) {
                         $status = AttendanceStatus::Permit;
-                        $notes = 'Izin keperluan keluarga (tertulis)';
-                    } elseif ($studentIndex === 4 && $index === 3) {
-                        $status = AttendanceStatus::Sick;
-                        $notes = 'Izin istirahat di UKS / flu';
+                        $notes = 'Izin tertulis keperluan keluarga';
+                    } elseif ($seed === 88 && $studentIndex % 5 === 0) {
+                        $status = AttendanceStatus::Absent;
+                        $notes = 'Tanpa keterangan (Alfa)';
                     }
 
                     AttendanceRecord::updateOrCreate(

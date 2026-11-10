@@ -33,9 +33,9 @@ class AdminClassManagementTest extends TestCase
             ->has('classes', 3) // 3 rombel SMP (7-A, 7-B, 8-A)
             ->where('classes.0.name', 'Kelas 7-A')
             ->where('classes.0.homeroom_teacher_name', 'Budi Santoso, S.Pd.')
-            ->where('classes.0.students_count', 5)
+            ->where('classes.0.students_count', 20)
             ->where('summary.total_classes', 3)
-            ->where('summary.total_students', 5)
+            ->where('summary.total_students', 20)
         );
     }
 
@@ -93,8 +93,8 @@ class AdminClassManagementTest extends TestCase
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Admin/Classes/Show')
             ->where('classData.name', 'Kelas 7-A')
-            ->where('classData.students_count', 5)
-            ->has('students', 5)
+            ->where('classData.students_count', 20)
+            ->has('students', 20)
             ->where('students.0.name', 'Andi Pratama')
             ->has('teachingSubjects')
             ->has('availableStudents')

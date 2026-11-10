@@ -269,13 +269,28 @@ class UserAndClassSeeder extends Seeder
             ]
         );
 
-        // 6. Siswa SMP (Kelas 7-A)
+        // 6. Siswa SMP (Kelas 7-A) - 20 Siswa
         $smpStudents = [
             ['name' => 'Andi Pratama', 'email' => 'andi.siswa@putraharapan.sch.id', 'nisn' => '0071234501', 'mdm_id' => 3001],
             ['name' => 'Bella Safitri', 'email' => 'bella.siswa@putraharapan.sch.id', 'nisn' => '0071234502', 'mdm_id' => 3002],
             ['name' => 'Citra Kirana', 'email' => 'citra.siswa@putraharapan.sch.id', 'nisn' => '0071234503', 'mdm_id' => 3003],
             ['name' => 'Dimas Anggara', 'email' => 'dimas.siswa@putraharapan.sch.id', 'nisn' => '0071234504', 'mdm_id' => 3004],
             ['name' => 'Eka Rahmawati', 'email' => 'eka.siswa@putraharapan.sch.id', 'nisn' => '0071234505', 'mdm_id' => 3005],
+            ['name' => 'Fadli Rahman', 'email' => 'fadli.siswa@putraharapan.sch.id', 'nisn' => '0071234506', 'mdm_id' => 3006],
+            ['name' => 'Gendis Ayu', 'email' => 'gendis.siswa@putraharapan.sch.id', 'nisn' => '0071234507', 'mdm_id' => 3007],
+            ['name' => 'Hafiz Prasetyo', 'email' => 'hafiz.siswa@putraharapan.sch.id', 'nisn' => '0071234508', 'mdm_id' => 3008],
+            ['name' => 'Indah Puspitasari', 'email' => 'indah.siswa@putraharapan.sch.id', 'nisn' => '0071234509', 'mdm_id' => 3009],
+            ['name' => 'Jafar Shodiq', 'email' => 'jafar.siswa@putraharapan.sch.id', 'nisn' => '0071234510', 'mdm_id' => 3010],
+            ['name' => 'Kania Maharani', 'email' => 'kania.siswa@putraharapan.sch.id', 'nisn' => '0071234511', 'mdm_id' => 3011],
+            ['name' => 'Lukman Hakim', 'email' => 'lukman.siswa@putraharapan.sch.id', 'nisn' => '0071234512', 'mdm_id' => 3012],
+            ['name' => 'Maya Anggraini', 'email' => 'maya.siswa@putraharapan.sch.id', 'nisn' => '0071234513', 'mdm_id' => 3013],
+            ['name' => 'Naufal Izzudin', 'email' => 'naufal.siswa@putraharapan.sch.id', 'nisn' => '0071234514', 'mdm_id' => 3014],
+            ['name' => 'Olivia Putri', 'email' => 'olivia.siswa@putraharapan.sch.id', 'nisn' => '0071234515', 'mdm_id' => 3015],
+            ['name' => 'Panji Gemilang', 'email' => 'panji.siswa@putraharapan.sch.id', 'nisn' => '0071234516', 'mdm_id' => 3016],
+            ['name' => 'Qonita Azzahra', 'email' => 'qonita.siswa@putraharapan.sch.id', 'nisn' => '0071234517', 'mdm_id' => 3017],
+            ['name' => 'Rian Hidayatullah', 'email' => 'rian.siswa@putraharapan.sch.id', 'nisn' => '0071234518', 'mdm_id' => 3018],
+            ['name' => 'Siti Nurjanah', 'email' => 'siti.siswa@putraharapan.sch.id', 'nisn' => '0071234519', 'mdm_id' => 3019],
+            ['name' => 'Tio Pratama', 'email' => 'tio.siswa@putraharapan.sch.id', 'nisn' => '0071234520', 'mdm_id' => 3020],
         ];
 
         foreach ($smpStudents as $studentData) {
@@ -303,11 +318,11 @@ class UserAndClassSeeder extends Seeder
 
         // 7. Siswa SMA (Kelas 10-MIPA-1)
         $smaStudents = [
-            ['name' => 'Fajar Nugraha', 'email' => 'fajar.siswa@putraharapan.sch.id', 'nisn' => '0051234501', 'mdm_id' => 3006],
-            ['name' => 'Gita Permata', 'email' => 'gita.siswa@putraharapan.sch.id', 'nisn' => '0051234502', 'mdm_id' => 3007],
-            ['name' => 'Hadi Wijaya', 'email' => 'hadi.siswa@putraharapan.sch.id', 'nisn' => '0051234503', 'mdm_id' => 3008],
-            ['name' => 'Intan Nuraini', 'email' => 'intan.siswa@putraharapan.sch.id', 'nisn' => '0051234504', 'mdm_id' => 3009],
-            ['name' => 'Joko Susilo', 'email' => 'joko.siswa@putraharapan.sch.id', 'nisn' => '0051234505', 'mdm_id' => 3010],
+            ['name' => 'Fajar Nugraha', 'email' => 'fajar.siswa@putraharapan.sch.id', 'nisn' => '0051234501', 'mdm_id' => 3021],
+            ['name' => 'Gita Permata', 'email' => 'gita.siswa@putraharapan.sch.id', 'nisn' => '0051234502', 'mdm_id' => 3022],
+            ['name' => 'Hadi Wijaya', 'email' => 'hadi.siswa@putraharapan.sch.id', 'nisn' => '0051234503', 'mdm_id' => 3023],
+            ['name' => 'Intan Nuraini', 'email' => 'intan.siswa@putraharapan.sch.id', 'nisn' => '0051234504', 'mdm_id' => 3024],
+            ['name' => 'Joko Susilo', 'email' => 'joko.siswa@putraharapan.sch.id', 'nisn' => '0051234505', 'mdm_id' => 3025],
         ];
 
         foreach ($smaStudents as $studentData) {

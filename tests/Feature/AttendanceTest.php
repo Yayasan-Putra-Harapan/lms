@@ -33,7 +33,60 @@ class AttendanceTest extends TestCase
             ->where('isHomeroomTeacher', true)
             ->has('homeroomClass')
             ->where('homeroomClass.name', 'Kelas 7-A')
-            ->has('students')
+            ->has('calendar')
+            ->has('calendar.days')
+            ->has('recentAttendances.data')
+            ->has('filters')
+        );
+    }
+
+    public function test_homeroom_teacher_can_view_attendance_manage_page(): void
+    {
+        $teacher = User::where('email', 'budi.guru@putraharapan.sch.id')->firstOrFail();
+
+        $response = $this->actingAs($teacher)->get('/teacher/attendance/manage?date=2026-11-10');
+
+        $response->assertStatus(200);
+        $response->assertInertia(fn (Assert $page) => $page
+            ->component('Teacher/Attendance/Manage')
+            ->where('homeroomClass.name', 'Kelas 7-A')
+            ->where('selectedDate', '2026-11-10')
+            ->has('students', 20)
+        );
+    }
+
+    public function test_homeroom_teacher_can_filter_attendance_history_by_date_range(): void
+    {
+        $teacher = User::where('email', 'budi.guru@putraharapan.sch.id')->firstOrFail();
+        $class = StudentClass::where('homeroom_teacher_id', $teacher->id)->firstOrFail();
+
+        // Create 2 attendance sessions on unique future dates
+        Attendance::create([
+            'student_class_id' => $class->id,
+            'academic_year_id' => 1,
+            'homeroom_teacher_id' => $teacher->id,
+            'date' => '2026-12-01',
+            'notes' => 'Sesi awal Desember',
+        ]);
+
+        Attendance::create([
+            'student_class_id' => $class->id,
+            'academic_year_id' => 1,
+            'homeroom_teacher_id' => $teacher->id,
+            'date' => '2026-12-15',
+            'notes' => 'Sesi pertengahan Desember',
+        ]);
+
+        // Filter range for 2026-12-10 to 2026-12-20 (only 2026-12-15 matches)
+        $response = $this->actingAs($teacher)->get('/teacher/attendance?start_date=2026-12-10&end_date=2026-12-20');
+
+        $response->assertStatus(200);
+        $response->assertInertia(fn (Assert $page) => $page
+            ->component('Teacher/Attendance/Index')
+            ->where('filters.start_date', '2026-12-10')
+            ->where('filters.end_date', '2026-12-20')
+            ->where('recentAttendances.total', 1)
+            ->where('recentAttendances.data.0.date', '2026-12-15')
         );
     }
 
@@ -76,7 +129,7 @@ class AttendanceTest extends TestCase
 
         $response = $this->actingAs($teacher)->post('/teacher/attendance', $payload);
 
-        $response->assertRedirect(route('teacher.attendance.index', ['date' => $targetDate]));
+        $response->assertRedirect(route('teacher.attendance.index'));
         $response->assertSessionHas('success');
 
         $this->assertDatabaseHas('attendances', [

@@ -55,15 +55,179 @@ class AttendanceController extends Controller
             ]);
         }
 
-        // Tanggal yang dipilih (default: hari ini)
+        // Parameter bulan & tahun untuk kalender bulanan (default: bulan & tahun sekarang)
+        $month = $request->query('month') ? (int) $request->query('month') : (int) Carbon::today()->format('n');
+        $year = $request->query('year') ? (int) $request->query('year') : (int) Carbon::today()->format('Y');
+
+        $calendarDate = Carbon::createFromDate($year, $month, 1);
+        $daysInMonth = $calendarDate->daysInMonth;
+        $startOfMonth = $calendarDate->copy()->startOfMonth()->toDateString();
+        $endOfMonth = $calendarDate->copy()->endOfMonth()->toDateString();
+
+        // Ambil sesi presensi di bulan kalender ini
+        $monthlyAttendances = Attendance::with('records')
+            ->where('student_class_id', $homeroomClass->id)
+            ->whereBetween('date', [$startOfMonth, $endOfMonth])
+            ->get()
+            ->keyBy(fn (Attendance $a) => $a->date->toDateString());
+
+        $calendarDays = [];
+        for ($day = 1; $day <= $daysInMonth; $day++) {
+            $currentDayCarbon = Carbon::createFromDate($year, $month, $day);
+            $dateString = $currentDayCarbon->toDateString();
+            $att = $monthlyAttendances->get($dateString);
+
+            $dayData = [
+                'date' => $dateString,
+                'day' => $day,
+                'day_of_week' => (int) $currentDayCarbon->format('N'), // 1 (Senin) - 7 (Minggu)
+                'is_today' => $dateString === Carbon::today()->toDateString(),
+                'is_sunday' => $currentDayCarbon->isSunday(),
+                'is_recorded' => ! is_null($att),
+                'session_id' => $att?->id,
+                'attendance_rate' => null,
+                'present' => 0,
+                'sick' => 0,
+                'permit' => 0,
+                'absent' => 0,
+                'total' => 0,
+            ];
+
+            if ($att) {
+                $total = $att->records->count();
+                $present = $att->records->where('status', AttendanceStatus::Present)->count();
+                $sick = $att->records->where('status', AttendanceStatus::Sick)->count();
+                $permit = $att->records->where('status', AttendanceStatus::Permit)->count();
+                $absent = $att->records->where('status', AttendanceStatus::Absent)->count();
+
+                $dayData['total'] = $total;
+                $dayData['present'] = $present;
+                $dayData['sick'] = $sick;
+                $dayData['permit'] = $permit;
+                $dayData['absent'] = $absent;
+                $dayData['attendance_rate'] = $total > 0 ? (int) round(($present / $total) * 100) : 0;
+            }
+
+            $calendarDays[] = $dayData;
+        }
+
+        // Ambil riwayat presensi dengan filter range tanggal, per_page, dan pagination
+        $startDate = $request->query('start_date');
+        $endDate = $request->query('end_date');
+        $perPage = (int) $request->query('per_page', 10);
+        if (! in_array($perPage, [5, 10, 25, 50], true)) {
+            $perPage = 10;
+        }
+
+        $attendancesQuery = Attendance::with('records')
+            ->where('student_class_id', $homeroomClass->id)
+            ->when($startDate, fn ($q) => $q->whereDate('date', '>=', $startDate))
+            ->when($endDate, fn ($q) => $q->whereDate('date', '<=', $endDate))
+            ->orderByDesc('date');
+
+        $paginatedAttendances = $attendancesQuery->paginate($perPage)->withQueryString();
+
+        $paginatedAttendances->through(function (Attendance $att) {
+            $total = $att->records->count();
+            $present = $att->records->where('status', AttendanceStatus::Present)->count();
+            $sick = $att->records->where('status', AttendanceStatus::Sick)->count();
+            $permit = $att->records->where('status', AttendanceStatus::Permit)->count();
+            $absent = $att->records->where('status', AttendanceStatus::Absent)->count();
+
+            return [
+                'id' => $att->id,
+                'date' => $att->date->toDateString(),
+                'formatted_date' => Carbon::parse($att->date)->translatedFormat('d M Y'),
+                'total' => $total,
+                'present' => $present,
+                'sick' => $sick,
+                'permit' => $permit,
+                'absent' => $absent,
+                'attendance_rate' => $total > 0 ? (int) round(($present / $total) * 100) : 0,
+                'notes' => $att->notes,
+            ];
+        });
+
+        // Hitung total akumulasi semester ini untuk kelas
+        $totalSessions = Attendance::where('student_class_id', $homeroomClass->id)->count();
+
+        // Hitung rata-rata kehadiran semester
+        $allClassRecords = AttendanceRecord::query()
+            ->join('attendances', 'attendance_records.attendance_id', '=', 'attendances.id')
+            ->where('attendances.student_class_id', $homeroomClass->id)
+            ->selectRaw('COUNT(*) as total_records, SUM(CASE WHEN attendance_records.status = ? THEN 1 ELSE 0 END) as present_count', [AttendanceStatus::Present->value])
+            ->first();
+
+        $averageRate = ($allClassRecords && $allClassRecords->total_records > 0)
+            ? (int) round(($allClassRecords->present_count / $allClassRecords->total_records) * 100)
+            : null;
+
+        $studentsCount = $homeroomClass->students()->count();
+
+        return Inertia::render('Teacher/Attendance/Index', [
+            'isHomeroomTeacher' => true,
+            'homeroomClass' => [
+                'id' => $homeroomClass->id,
+                'name' => $homeroomClass->name,
+                'level' => $homeroomClass->level,
+                'school_name' => $homeroomClass->school?->nama_unit,
+                'students_count' => $studentsCount,
+            ],
+            'calendar' => [
+                'month' => $month,
+                'year' => $year,
+                'month_name' => $calendarDate->translatedFormat('F Y'),
+                'prev_month' => $calendarDate->copy()->subMonth()->format('n'),
+                'prev_year' => $calendarDate->copy()->subMonth()->format('Y'),
+                'next_month' => $calendarDate->copy()->addMonth()->format('n'),
+                'next_year' => $calendarDate->copy()->addMonth()->format('Y'),
+                'days' => $calendarDays,
+            ],
+            'recentAttendances' => $paginatedAttendances,
+            'filters' => [
+                'start_date' => $startDate ?? '',
+                'end_date' => $endDate ?? '',
+                'per_page' => $perPage,
+            ],
+            'classStats' => [
+                'total_sessions' => $totalSessions,
+                'total_students' => $studentsCount,
+                'average_attendance_rate' => $averageRate,
+            ],
+            'activeAcademicYear' => $activeYear ? [
+                'id' => $activeYear->id,
+                'nama' => $activeYear->nama,
+                'semester' => $activeYear->semester,
+            ] : null,
+        ]);
+    }
+
+    /**
+     * Display the dedicated attendance management (input/edit) page for a specific date.
+     */
+    public function manage(Request $request): Response|RedirectResponse
+    {
+        $user = $request->user();
+        $activeYear = AcademicYear::where('is_aktif', true)->first();
+
+        // Pastikan guru bertindak sebagai Wali Kelas
+        $homeroomClass = StudentClass::with(['school'])
+            ->where('homeroom_teacher_id', $user->id)
+            ->first();
+
+        if (! $homeroomClass) {
+            return redirect()->route('teacher.attendance.index')
+                ->with('error', 'Anda tidak memiliki hak akses mencatat presensi.');
+        }
+
         $selectedDate = $request->query('date', Carbon::today()->toDateString());
 
-        // Ambil daftar siswa di kelas binaan wali kelas
+        // Ambil daftar siswa di kelas binaan
         $students = $homeroomClass->students()
             ->orderBy('name')
             ->get(['users.id', 'users.name', 'users.identifier', 'users.email']);
 
-        // Cari data presensi yang sudah tersimpan untuk tanggal terpilih
+        // Cari sesi presensi yang tersimpan pada tanggal ini
         $existingAttendance = Attendance::with('records')
             ->where('student_class_id', $homeroomClass->id)
             ->where('date', $selectedDate)
@@ -80,7 +244,7 @@ class AttendanceController extends Controller
             }
         }
 
-        // Format data siswa dengan status presensi (default: present/hadir jika baru)
+        // Format data siswa dengan status presensi
         $studentList = $students->map(function ($student) use ($existingRecordsMap) {
             $existing = $existingRecordsMap[$student->id] ?? null;
 
@@ -93,38 +257,9 @@ class AttendanceController extends Controller
             ];
         });
 
-        // Ambil riwayat presensi 7 sesi terakhir kelas ini
-        $recentAttendances = Attendance::with('records')
-            ->where('student_class_id', $homeroomClass->id)
-            ->orderByDesc('date')
-            ->take(7)
-            ->get()
-            ->map(function (Attendance $att) {
-                $total = $att->records->count();
-                $present = $att->records->where('status', AttendanceStatus::Present)->count();
-                $sick = $att->records->where('status', AttendanceStatus::Sick)->count();
-                $permit = $att->records->where('status', AttendanceStatus::Permit)->count();
-                $absent = $att->records->where('status', AttendanceStatus::Absent)->count();
+        $formattedDate = Carbon::parse($selectedDate)->translatedFormat('l, d F Y');
 
-                return [
-                    'id' => $att->id,
-                    'date' => $att->date->toDateString(),
-                    'formatted_date' => Carbon::parse($att->date)->translatedFormat('d M Y'),
-                    'total' => $total,
-                    'present' => $present,
-                    'sick' => $sick,
-                    'permit' => $permit,
-                    'absent' => $absent,
-                    'attendance_rate' => $total > 0 ? round(($present / $total) * 100) : 0,
-                    'notes' => $att->notes,
-                ];
-            });
-
-        // Hitung total akumulasi semester ini untuk kelas
-        $totalSessions = Attendance::where('student_class_id', $homeroomClass->id)->count();
-
-        return Inertia::render('Teacher/Attendance/Index', [
-            'isHomeroomTeacher' => true,
+        return Inertia::render('Teacher/Attendance/Manage', [
             'homeroomClass' => [
                 'id' => $homeroomClass->id,
                 'name' => $homeroomClass->name,
@@ -133,15 +268,11 @@ class AttendanceController extends Controller
                 'students_count' => $students->count(),
             ],
             'selectedDate' => $selectedDate,
+            'formattedDate' => $formattedDate,
             'isToday' => $selectedDate === Carbon::today()->toDateString(),
             'isSaved' => ! is_null($existingAttendance),
             'attendanceNotes' => $existingAttendance?->notes ?? '',
             'students' => $studentList,
-            'recentAttendances' => $recentAttendances,
-            'classStats' => [
-                'total_sessions' => $totalSessions,
-                'total_students' => $students->count(),
-            ],
             'activeAcademicYear' => $activeYear ? [
                 'id' => $activeYear->id,
                 'nama' => $activeYear->nama,
@@ -216,7 +347,7 @@ class AttendanceController extends Controller
 
         $formattedDate = Carbon::parse($validated['date'])->translatedFormat('d F Y');
 
-        return redirect()->route('teacher.attendance.index', ['date' => $validated['date']])
+        return redirect()->route('teacher.attendance.index')
             ->with('success', "Presensi harian {$homeroomClass->name} tanggal {$formattedDate} berhasil disimpan.");
     }
 }

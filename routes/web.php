@@ -75,6 +75,7 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('role:teacher')->prefix('teacher')->name('teacher.')->group(function () {
         Route::get('/dashboard', [TeacherDashboardController::class, 'index'])->name('dashboard');
         Route::get('/attendance', [TeacherAttendanceController::class, 'index'])->name('attendance.index');
+        Route::get('/attendance/manage', [TeacherAttendanceController::class, 'manage'])->name('attendance.manage');
         Route::post('/attendance', [TeacherAttendanceController::class, 'store'])->name('attendance.store');
     });
 
