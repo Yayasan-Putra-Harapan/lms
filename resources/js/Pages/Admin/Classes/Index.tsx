@@ -66,6 +66,75 @@ interface TeacherOption {
   homeroom_class_name?: string | null
 }
 
+interface LevelOption {
+  value: string
+  label: string
+}
+
+export function getLevelOptionsByJenjang(jenjang?: string): LevelOption[] {
+  if (!jenjang) {
+    return [
+      { value: "7", label: "Tingkat 7 (Kelas 7 SMP)" },
+      { value: "8", label: "Tingkat 8 (Kelas 8 SMP)" },
+      { value: "9", label: "Tingkat 9 (Kelas 9 SMP)" },
+      { value: "10", label: "Tingkat 10 (Kelas 10 SMA)" },
+      { value: "11", label: "Tingkat 11 (Kelas 11 SMA)" },
+      { value: "12", label: "Tingkat 12 (Kelas 12 SMA)" },
+    ]
+  }
+
+  const normalized = jenjang.toUpperCase()
+
+  if (normalized.includes("SMP") || normalized.includes("MTS")) {
+    return [
+      { value: "7", label: "Tingkat 7 (Kelas 7 SMP)" },
+      { value: "8", label: "Tingkat 8 (Kelas 8 SMP)" },
+      { value: "9", label: "Tingkat 9 (Kelas 9 SMP)" },
+    ]
+  }
+
+  if (normalized.includes("SMA") || normalized.includes("SMK") || normalized.includes("MA")) {
+    return [
+      { value: "10", label: "Tingkat 10 (Kelas 10 SMA)" },
+      { value: "11", label: "Tingkat 11 (Kelas 11 SMA)" },
+      { value: "12", label: "Tingkat 12 (Kelas 12 SMA)" },
+    ]
+  }
+
+  if (normalized.includes("SD") || normalized.includes("MI")) {
+    return [
+      { value: "1", label: "Tingkat 1 (Kelas 1 SD)" },
+      { value: "2", label: "Tingkat 2 (Kelas 2 SD)" },
+      { value: "3", label: "Tingkat 3 (Kelas 3 SD)" },
+      { value: "4", label: "Tingkat 4 (Kelas 4 SD)" },
+      { value: "5", label: "Tingkat 5 (Kelas 5 SD)" },
+      { value: "6", label: "Tingkat 6 (Kelas 6 SD)" },
+    ]
+  }
+
+  if (normalized.includes("TK") || normalized.includes("PAUD")) {
+    return [
+      { value: "TK-A", label: "TK-A (Kelompok A)" },
+      { value: "TK-B", label: "TK-B (Kelompok B)" },
+    ]
+  }
+
+  if (normalized.includes("PLAYGROUP") || normalized.includes("KB") || normalized.includes("BERMAIN")) {
+    return [
+      { value: "KB", label: "Kelompok Bermain (Playgroup)" },
+    ]
+  }
+
+  return [
+    { value: "7", label: "Tingkat 7" },
+    { value: "8", label: "Tingkat 8" },
+    { value: "9", label: "Tingkat 9" },
+    { value: "10", label: "Tingkat 10" },
+    { value: "11", label: "Tingkat 11" },
+    { value: "12", label: "Tingkat 12" },
+  ]
+}
+
 interface AdminClassesProps {
   isYayasanAdmin: boolean
   selectedSchoolId?: number | null
@@ -101,11 +170,14 @@ export default function AdminClasses({
   const [isCreateOpen, setIsCreateOpen] = React.useState(false)
   const [editingClass, setEditingClass] = React.useState<ClassItem | null>(null)
 
+  const initialSchool = (selectedSchoolId ? schools.find((s) => s.id === selectedSchoolId) : null) || schools[0]
+  const initialLevels = getLevelOptionsByJenjang(initialSchool?.jenjang)
+
   // Create Form
   const createForm = useForm({
     name: "",
-    level: "7",
-    school_id: selectedSchoolId ? String(selectedSchoolId) : (schools[0]?.id ? String(schools[0].id) : ""),
+    level: initialLevels[0]?.value || "7",
+    school_id: initialSchool ? String(initialSchool.id) : "",
     homeroom_teacher_id: "",
   })
 
@@ -115,6 +187,72 @@ export default function AdminClasses({
     level: "",
     homeroom_teacher_id: "",
   })
+
+  // Selected school for create modal
+  const createSelectedSchool = React.useMemo(() => {
+    if (createForm.data.school_id) {
+      const found = schools.find((s) => String(s.id) === String(createForm.data.school_id))
+      if (found) return found
+    }
+    if (selectedSchoolId) {
+      const found = schools.find((s) => s.id === selectedSchoolId)
+      if (found) return found
+    }
+    return schools[0]
+  }, [schools, createForm.data.school_id, selectedSchoolId])
+
+  // Available level options for create modal based on the selected school
+  const createLevelOptions = React.useMemo(() => {
+    return getLevelOptionsByJenjang(createSelectedSchool?.jenjang)
+  }, [createSelectedSchool?.jenjang])
+
+  // Selected school and level options for edit modal
+  const editSelectedSchool = React.useMemo(() => {
+    if (!editingClass) return schools[0]
+    return schools.find((s) => s.id === editingClass.school_id) || schools[0]
+  }, [editingClass, schools])
+
+  const editLevelOptions = React.useMemo(() => {
+    return getLevelOptionsByJenjang(editSelectedSchool?.jenjang)
+  }, [editSelectedSchool?.jenjang])
+
+  // Filter available teachers by selected school
+  const availableTeachersForCreate = React.useMemo(() => {
+    if (!createForm.data.school_id) return availableTeachers
+    return availableTeachers.filter((t) => String(t.school_id) === String(createForm.data.school_id))
+  }, [availableTeachers, createForm.data.school_id])
+
+  const availableTeachersForEdit = React.useMemo(() => {
+    if (!editingClass) return availableTeachers
+    return availableTeachers.filter((t) => t.school_id === editingClass.school_id)
+  }, [availableTeachers, editingClass])
+
+  const handleOpenCreate = () => {
+    const defaultSchool = (selectedSchoolId ? schools.find((s) => s.id === selectedSchoolId) : null) || schools[0]
+    const schoolIdStr = defaultSchool ? String(defaultSchool.id) : ""
+    const levels = getLevelOptionsByJenjang(defaultSchool?.jenjang)
+
+    createForm.setData({
+      name: "",
+      level: levels[0]?.value || "7",
+      school_id: schoolIdStr,
+      homeroom_teacher_id: "",
+    })
+    createForm.clearErrors()
+    setIsCreateOpen(true)
+  }
+
+  const handleCreateSchoolChange = (newSchoolId: string) => {
+    const targetSchool = schools.find((s) => String(s.id) === String(newSchoolId))
+    const levels = getLevelOptionsByJenjang(targetSchool?.jenjang)
+
+    createForm.setData((prev) => ({
+      ...prev,
+      school_id: newSchoolId,
+      level: levels[0]?.value || prev.level,
+      homeroom_teacher_id: "",
+    }))
+  }
 
   const handleSchoolChange = (schoolId: string) => {
     router.get(
@@ -157,7 +295,12 @@ export default function AdminClasses({
   const distinctLevels = React.useMemo(() => {
     const set = new Set<string>()
     classes.forEach((c) => set.add(c.level))
-    return Array.from(set).sort((a, b) => parseInt(a) - parseInt(b))
+    return Array.from(set).sort((a, b) => {
+      const numA = parseInt(a, 10)
+      const numB = parseInt(b, 10)
+      if (isNaN(numA) || isNaN(numB)) return a.localeCompare(b)
+      return numA - numB
+    })
   }, [classes])
 
   // Filtered classes list
@@ -191,7 +334,7 @@ export default function AdminClasses({
           )}
           <Button
             size="sm"
-            onClick={() => setIsCreateOpen(true)}
+            onClick={handleOpenCreate}
             leftIcon={<Plus className="size-4" />}
             className="text-xs font-semibold shadow-xs"
           >
@@ -491,12 +634,50 @@ export default function AdminClasses({
 
           <form onSubmit={handleCreateSubmit} className="space-y-4 pt-2">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {isYayasanAdmin ? (
+                <div className="space-y-1 sm:col-span-2">
+                  <label className="text-xs font-medium text-foreground">Unit Sekolah *</label>
+                  <select
+                    value={createForm.data.school_id}
+                    onChange={(e) => handleCreateSchoolChange(e.target.value)}
+                    className="w-full text-xs px-3 py-2 rounded-lg border border-input bg-background text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
+                  >
+                    {schools.map((sch) => (
+                      <option key={sch.id} value={sch.id}>
+                        {sch.nama_unit} ({sch.jenjang})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <div className="sm:col-span-2 p-2.5 rounded-lg border border-border bg-muted/30 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Building className="size-4 text-primary" />
+                    <span className="text-xs text-muted-foreground">Unit Sekolah:</span>
+                    <span className="text-xs font-semibold text-foreground">
+                      {createSelectedSchool?.nama_unit}
+                    </span>
+                  </div>
+                  <Badge variant="secondary" className="text-[10px]">
+                    Jenjang {createSelectedSchool?.jenjang}
+                  </Badge>
+                </div>
+              )}
+
               <div className="space-y-1">
                 <label className="text-xs font-medium text-foreground">Nama Rombel / Kelas *</label>
                 <input
                   type="text"
                   required
-                  placeholder="Contoh: Kelas 7-C, Kelas 10-MIPA-2"
+                  placeholder={
+                    createSelectedSchool?.jenjang?.toUpperCase().includes("SMP")
+                      ? "Contoh: Kelas 7-A, Kelas 8-B"
+                      : createSelectedSchool?.jenjang?.toUpperCase().includes("SMA")
+                      ? "Contoh: Kelas 10-MIPA-1, Kelas 11-IPS"
+                      : createSelectedSchool?.jenjang?.toUpperCase().includes("SD")
+                      ? "Contoh: Kelas 1-A, Kelas 2-B"
+                      : "Contoh: Rombel Melati, Rombel Bintang"
+                  }
                   value={createForm.data.name}
                   onChange={(e) => createForm.setData("name", e.target.value)}
                   className="w-full text-xs px-3 py-2 rounded-lg border border-input bg-background text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
@@ -513,31 +694,16 @@ export default function AdminClasses({
                   onChange={(e) => createForm.setData("level", e.target.value)}
                   className="w-full text-xs px-3 py-2 rounded-lg border border-input bg-background text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
                 >
-                  <option value="7">Tingkat 7 (SMP)</option>
-                  <option value="8">Tingkat 8 (SMP)</option>
-                  <option value="9">Tingkat 9 (SMP)</option>
-                  <option value="10">Tingkat 10 (SMA)</option>
-                  <option value="11">Tingkat 11 (SMA)</option>
-                  <option value="12">Tingkat 12 (SMA)</option>
+                  {createLevelOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
                 </select>
+                <span className="text-[10px] text-muted-foreground block">
+                  *Tingkat disesuaikan otomatis dengan jenjang {createSelectedSchool?.jenjang || "unit"}
+                </span>
               </div>
-
-              {isYayasanAdmin && (
-                <div className="space-y-1 sm:col-span-2">
-                  <label className="text-xs font-medium text-foreground">Unit Sekolah *</label>
-                  <select
-                    value={createForm.data.school_id}
-                    onChange={(e) => createForm.setData("school_id", e.target.value)}
-                    className="w-full text-xs px-3 py-2 rounded-lg border border-input bg-background text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
-                  >
-                    {schools.map((sch) => (
-                      <option key={sch.id} value={sch.id}>
-                        {sch.nama_unit} ({sch.jenjang})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
 
               <div className="space-y-1 sm:col-span-2">
                 <label className="text-xs font-medium text-foreground">Penetapan Wali Kelas (Opsional)</label>
@@ -547,7 +713,7 @@ export default function AdminClasses({
                   className="w-full text-xs px-3 py-2 rounded-lg border border-input bg-background text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
                 >
                   <option value="">-- Belum Ditentukan --</option>
-                  {availableTeachers.map((t) => (
+                  {availableTeachersForCreate.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.name} (NIP: {t.identifier})
                       {t.is_homeroom ? ` • Saat ini Wali: ${t.homeroom_class_name}` : " • Belum jadi wali"}
@@ -599,6 +765,19 @@ export default function AdminClasses({
 
             <form onSubmit={handleEditSubmit} className="space-y-4 pt-2">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="sm:col-span-2 p-2.5 rounded-lg border border-border bg-muted/30 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Building className="size-4 text-primary" />
+                    <span className="text-xs text-muted-foreground">Unit Sekolah:</span>
+                    <span className="text-xs font-semibold text-foreground">
+                      {editingClass.school_name || editSelectedSchool?.nama_unit}
+                    </span>
+                  </div>
+                  <Badge variant="secondary" className="text-[10px]">
+                    Jenjang {editSelectedSchool?.jenjang}
+                  </Badge>
+                </div>
+
                 <div className="space-y-1">
                   <label className="text-xs font-medium text-foreground">Nama Rombel / Kelas *</label>
                   <input
@@ -620,12 +799,14 @@ export default function AdminClasses({
                     onChange={(e) => editForm.setData("level", e.target.value)}
                     className="w-full text-xs px-3 py-2 rounded-lg border border-input bg-background text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
                   >
-                    <option value="7">Tingkat 7 (SMP)</option>
-                    <option value="8">Tingkat 8 (SMP)</option>
-                    <option value="9">Tingkat 9 (SMP)</option>
-                    <option value="10">Tingkat 10 (SMA)</option>
-                    <option value="11">Tingkat 11 (SMA)</option>
-                    <option value="12">Tingkat 12 (SMA)</option>
+                    {editLevelOptions.every((opt) => opt.value !== editForm.data.level) && editForm.data.level && (
+                      <option value={editForm.data.level}>Tingkat {editForm.data.level}</option>
+                    )}
+                    {editLevelOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -637,7 +818,7 @@ export default function AdminClasses({
                     className="w-full text-xs px-3 py-2 rounded-lg border border-input bg-background text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
                   >
                     <option value="">-- Kosongkan / Belum Ditentukan --</option>
-                    {availableTeachers.map((t) => (
+                    {availableTeachersForEdit.map((t) => (
                       <option key={t.id} value={t.id}>
                         {t.name} (NIP: {t.identifier})
                         {t.id === editingClass.homeroom_teacher_id

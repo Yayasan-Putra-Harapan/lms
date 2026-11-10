@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\AttendanceStatus;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
+use App\Models\AttendanceRecord;
 use App\Models\School;
 use App\Models\StudentClass;
 use App\Models\Subject;
@@ -25,26 +27,71 @@ class DashboardController extends Controller
 
         $activeAcademicYear = AcademicYear::where('is_aktif', true)->first();
 
-        if ($isYayasanAdmin) {
-            $totalSchools = School::where('is_aktif', true)->count();
-            $totalTeachers = User::where('role', UserRole::Teacher)->count();
-            $totalStudents = User::where('role', UserRole::Student)->count();
-            $totalClasses = StudentClass::count();
-            $totalSubjects = Subject::count();
+        // Optional school filter for Yayasan Admin
+        $selectedSchoolId = $request->query('school_id') ? (int) $request->query('school_id') : null;
+        if (! $isYayasanAdmin) {
+            $selectedSchoolId = $user->school_id;
+        }
 
-            $schools = School::withCount(['studentClasses', 'subjects', 'users'])
+        if ($isYayasanAdmin) {
+            $rawSchools = School::where('is_aktif', true)
+                ->withCount([
+                    'studentClasses',
+                    'subjects',
+                    'users as teachers_count' => fn ($query) => $query->where('role', UserRole::Teacher),
+                    'users as students_count' => fn ($query) => $query->where('role', UserRole::Student),
+                ])
+                ->get();
+
+            // Calculate attendance rate per school
+            $attendanceRates = AttendanceRecord::query()
+                ->join('attendances', 'attendance_records.attendance_id', '=', 'attendances.id')
+                ->join('student_classes', 'attendances.student_class_id', '=', 'student_classes.id')
+                ->selectRaw('student_classes.school_id, 
+                    COUNT(*) as total_records, 
+                    SUM(CASE WHEN attendance_records.status = ? THEN 1 ELSE 0 END) as present_count', [AttendanceStatus::Present->value])
+                ->groupBy('student_classes.school_id')
                 ->get()
-                ->map(fn (School $school) => [
+                ->keyBy('school_id');
+
+            $totalFoundationRecords = $attendanceRates->sum('total_records');
+            $totalFoundationPresent = $attendanceRates->sum('present_count');
+            $overallAttendanceRate = $totalFoundationRecords > 0
+                ? (int) round(($totalFoundationPresent / $totalFoundationRecords) * 100)
+                : null;
+
+            $schools = $rawSchools->map(function (School $school) use ($attendanceRates) {
+                $attendance = $attendanceRates->get($school->id);
+                $rate = ($attendance && $attendance->total_records > 0)
+                    ? (int) round(($attendance->present_count / $attendance->total_records) * 100)
+                    : null;
+
+                $ratio = $school->teachers_count > 0
+                    ? round($school->students_count / $school->teachers_count, 1)
+                    : 0;
+
+                return [
                     'id' => $school->id,
+                    'mdm_id' => $school->mdm_id,
                     'kode_unit' => $school->kode_unit,
                     'nama_unit' => $school->nama_unit,
                     'jenjang' => $school->jenjang,
                     'kepala_sekolah' => $school->kepala_sekolah,
-                    'is_aktif' => $school->is_aktif,
-                    'total_siswa' => $school->total_siswa,
-                    'total_karyawan' => $school->total_karyawan,
-                    'total_classes' => $school->student_classes_count,
-                ]);
+                    'is_aktif' => (bool) $school->is_aktif,
+                    'total_siswa' => (int) $school->students_count,
+                    'total_guru' => (int) $school->teachers_count,
+                    'total_classes' => (int) $school->student_classes_count,
+                    'total_subjects' => (int) $school->subjects_count,
+                    'student_teacher_ratio' => $ratio,
+                    'attendance_rate' => $rate,
+                ];
+            });
+
+            $totalSchools = $schools->count();
+            $totalTeachers = User::where('role', UserRole::Teacher)->count();
+            $totalStudents = User::where('role', UserRole::Student)->count();
+            $totalClasses = StudentClass::count();
+            $totalSubjects = Subject::count();
 
             $stats = [
                 'total_schools' => $totalSchools,
@@ -52,45 +99,74 @@ class DashboardController extends Controller
                 'total_students' => $totalStudents,
                 'total_classes' => $totalClasses,
                 'total_subjects' => $totalSubjects,
+                'overall_attendance_rate' => $overallAttendanceRate,
             ];
         } else {
             $schoolId = $user->school_id;
-            $school = School::find($schoolId);
+            $school = School::withCount([
+                'studentClasses',
+                'subjects',
+                'users as teachers_count' => fn ($query) => $query->where('role', UserRole::Teacher),
+                'users as students_count' => fn ($query) => $query->where('role', UserRole::Student),
+            ])->find($schoolId);
+
+            $schoolAttendance = AttendanceRecord::query()
+                ->join('attendances', 'attendance_records.attendance_id', '=', 'attendances.id')
+                ->join('student_classes', 'attendances.student_class_id', '=', 'student_classes.id')
+                ->where('student_classes.school_id', $schoolId)
+                ->selectRaw('COUNT(*) as total_records, SUM(CASE WHEN attendance_records.status = ? THEN 1 ELSE 0 END) as present_count', [AttendanceStatus::Present->value])
+                ->first();
+
+            $schoolRate = ($schoolAttendance && $schoolAttendance->total_records > 0)
+                ? (int) round(($schoolAttendance->present_count / $schoolAttendance->total_records) * 100)
+                : null;
+
+            $ratio = ($school && $school->teachers_count > 0)
+                ? round($school->students_count / $school->teachers_count, 1)
+                : 0;
 
             $stats = [
                 'total_schools' => 1,
-                'total_teachers' => User::where('role', UserRole::Teacher)->where('school_id', $schoolId)->count(),
-                'total_students' => User::where('role', UserRole::Student)->where('school_id', $schoolId)->count(),
-                'total_classes' => StudentClass::where('school_id', $schoolId)->count(),
-                'total_subjects' => Subject::where('school_id', $schoolId)->count(),
+                'total_teachers' => (int) ($school?->teachers_count ?? 0),
+                'total_students' => (int) ($school?->students_count ?? 0),
+                'total_classes' => (int) ($school?->student_classes_count ?? 0),
+                'total_subjects' => (int) ($school?->subjects_count ?? 0),
+                'overall_attendance_rate' => $schoolRate,
             ];
 
-            $schools = $school ? [[
+            $schools = $school ? collect([[
                 'id' => $school->id,
+                'mdm_id' => $school->mdm_id,
                 'kode_unit' => $school->kode_unit,
                 'nama_unit' => $school->nama_unit,
                 'jenjang' => $school->jenjang,
                 'kepala_sekolah' => $school->kepala_sekolah,
-                'is_aktif' => $school->is_aktif,
-                'total_siswa' => $school->total_siswa,
-                'total_karyawan' => $school->total_karyawan,
-                'total_classes' => StudentClass::where('school_id', $schoolId)->count(),
-            ]] : [];
+                'is_aktif' => (bool) $school->is_aktif,
+                'total_siswa' => (int) $school->students_count,
+                'total_guru' => (int) $school->teachers_count,
+                'total_classes' => (int) $school->student_classes_count,
+                'total_subjects' => (int) $school->subjects_count,
+                'student_teacher_ratio' => $ratio,
+                'attendance_rate' => $schoolRate,
+            ]]) : collect([]);
         }
 
+        // Recent Classes query (filterable by selected school)
         $recentClasses = StudentClass::with(['school', 'homeroomTeacher'])
-            ->when(! $isYayasanAdmin, fn ($query) => $query->where('school_id', $user->school_id))
-            ->take(6)
+            ->when($selectedSchoolId, fn ($query) => $query->where('school_id', $selectedSchoolId))
+            ->take(8)
             ->get()
             ->map(fn (StudentClass $class) => [
                 'id' => $class->id,
                 'name' => $class->name,
                 'level' => $class->level,
+                'school_id' => $class->school_id,
                 'school_name' => $class->school?->nama_unit,
                 'homeroom_teacher' => $class->homeroomTeacher?->name ?? 'Belum ditentukan',
                 'students_count' => $class->students()->count(),
             ]);
 
+        // Teachers list (filterable by selected school)
         $teachers = User::where('role', UserRole::Teacher)
             ->with([
                 'school',
@@ -98,7 +174,7 @@ class DashboardController extends Controller
                 'teachingAssignments.subject',
                 'teachingAssignments.studentClass',
             ])
-            ->when(! $isYayasanAdmin, fn ($query) => $query->where('school_id', $user->school_id))
+            ->when($selectedSchoolId, fn ($query) => $query->where('school_id', $selectedSchoolId))
             ->get()
             ->map(function (User $teacher) {
                 $teachingSubjects = $teacher->teachingAssignments
@@ -147,6 +223,7 @@ class DashboardController extends Controller
         return Inertia::render('Admin/Dashboard', [
             'stats' => $stats,
             'schools' => $schools,
+            'selectedSchoolId' => $selectedSchoolId,
             'recentClasses' => $recentClasses,
             'teachers' => $teachers,
             'activeAcademicYear' => $activeAcademicYear ? [
