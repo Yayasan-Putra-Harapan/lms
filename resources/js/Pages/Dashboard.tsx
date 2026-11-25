@@ -9,6 +9,7 @@ import { Modal } from "@/components/Modal"
 import { SelectField } from "@/components/Select"
 import { Badge } from "@/components/Badge"
 import { Alert } from "@/components/Alert"
+import { AlertModal } from "@/components/ConfirmModal"
 import {
   Table,
   TableBody,
@@ -34,11 +35,27 @@ export default function Dashboard() {
   const [inputValue, setInputValue] = React.useState("")
   const [selectValue, setSelectValue] = React.useState("smp")
 
+  const [alertModal, setAlertModal] = React.useState<{
+    open: boolean
+    title: string
+    message: string
+    variant?: "info" | "success" | "warning" | "danger"
+  }>({
+    open: false,
+    title: "",
+    message: "",
+  })
+
   const handleSimulateAction = () => {
     setBtnLoading(true)
     setTimeout(() => {
       setBtnLoading(false)
-      alert("Aksi simulasi berhasil dieksekusi!")
+      setAlertModal({
+        open: true,
+        title: "Aksi Berhasil",
+        message: "Aksi simulasi berhasil dieksekusi dengan baik!",
+        variant: "success",
+      })
     }, 1200)
   }
 
@@ -282,7 +299,12 @@ export default function Dashboard() {
             <Button
               onClick={() => {
                 setModalOpen(false)
-                alert("Memasuki mode Fullscreen Ujian CBT!")
+                setAlertModal({
+                  open: true,
+                  title: "Mode Ujian CBT",
+                  message: "Memasuki mode Fullscreen Ujian CBT! Seluruh perpindahan jendela dan aktivitas browser akan dipantau.",
+                  variant: "info",
+                })
               }}
             >
               Masuk Mode Ujian (Fullscreen)
@@ -304,6 +326,14 @@ export default function Dashboard() {
           </div>
         </div>
       </Modal>
+
+      <AlertModal
+        open={alertModal.open}
+        onClose={() => setAlertModal((prev) => ({ ...prev, open: false }))}
+        title={alertModal.title}
+        message={alertModal.message}
+        variant={alertModal.variant}
+      />
     </LayoutComponent>
   )
 }

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ClassSubjectTeacher extends Model
 {
@@ -40,5 +41,13 @@ class ClassSubjectTeacher extends Model
     public function teacher(): BelongsTo
     {
         return $this->belongsTo(User::class, 'teacher_id');
+    }
+
+    /**
+     * Get course topics (sessions/meetings) for this class-subject.
+     */
+    public function topics(): HasMany
+    {
+        return $this->hasMany(CourseTopic::class, 'class_subject_teacher_id')->orderBy('order');
     }
 }

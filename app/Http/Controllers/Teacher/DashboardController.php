@@ -32,6 +32,7 @@ class DashboardController extends Controller
             ->join('subjects', 'class_subject_teacher.subject_id', '=', 'subjects.id')
             ->where('class_subject_teacher.teacher_id', $user->id)
             ->select(
+                'class_subject_teacher.id as course_id',
                 'student_classes.id as class_id',
                 'student_classes.name as class_name',
                 'student_classes.level as class_level',

@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Link, usePage } from "@inertiajs/react"
+import { Link, router, usePage } from "@inertiajs/react"
 import {
   Menu,
   X,
@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/Button"
 import { Badge } from "@/components/Badge"
 import { Alert } from "@/components/Alert"
+import { ConfirmModal } from "@/components/ConfirmModal"
 import { PageProps, UserRole } from "@/types"
 
 export interface NavItem {
@@ -57,6 +58,18 @@ export function AuthenticatedLayout({
 
   const [sidebarOpen, setSidebarOpen] = React.useState(false)
   const [isDarkMode, setIsDarkMode] = React.useState(false)
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = React.useState(false)
+  const [isLoggingOut, setIsLoggingOut] = React.useState(false)
+
+  const handleLogout = () => {
+    setIsLoggingOut(true)
+    router.post("/logout", {}, {
+      onFinish: () => {
+        setIsLoggingOut(false)
+        setIsLogoutModalOpen(false)
+      },
+    })
+  }
 
   // Initialize theme from document or localStorage
   React.useEffect(() => {
@@ -216,15 +229,14 @@ export function AuthenticatedLayout({
                 </Badge>
               </div>
             </div>
-            <Link
-              href="/logout"
-              method="post"
-              as="button"
-              className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+            <button
+              type="button"
+              onClick={() => setIsLogoutModalOpen(true)}
+              className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
               title="Keluar"
             >
               <LogOut className="size-4" />
-            </Link>
+            </button>
           </div>
         </div>
       </aside>
@@ -302,6 +314,20 @@ export function AuthenticatedLayout({
           {children}
         </main>
       </div>
+
+      {/* Logout Confirmation Modal */}
+      <ConfirmModal
+        open={isLogoutModalOpen}
+        onClose={() => setIsLogoutModalOpen(false)}
+        onConfirm={handleLogout}
+        title="Konfirmasi Keluar"
+        message="Apakah Anda yakin ingin keluar dari akun ini? Sesi Anda saat ini akan diakhiri."
+        confirmText="Ya, Keluar"
+        cancelText="Batal"
+        variant="danger"
+        icon={<LogOut className="size-5" />}
+        loading={isLoggingOut}
+      />
     </div>
   )
 }

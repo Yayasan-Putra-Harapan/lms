@@ -37,6 +37,11 @@ export function TeacherLayout({
       icon: UserCheck,
     },
     {
+      title: "Manajemen Pembelajaran",
+      href: "/teacher/learning",
+      icon: BookOpen,
+    },
+    {
       title: "Bank Soal Induk",
       href: "/teacher/question-bank",
       icon: Library,

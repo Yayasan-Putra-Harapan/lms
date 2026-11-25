@@ -20,6 +20,7 @@ import {
 import { Button } from "@/components/Button"
 import { Badge } from "@/components/Badge"
 import { Alert } from "@/components/Alert"
+import { ConfirmModal } from "@/components/ConfirmModal"
 import {
   Table,
   TableBody,
@@ -113,6 +114,21 @@ export default function AdminClassShow({
   const [isAssignSubjectOpen, setIsAssignSubjectOpen] = React.useState(false)
   const [editingAssignment, setEditingAssignment] = React.useState<TeachingSubjectItem | null>(null)
 
+  // Confirmation / Action Validation Modal State
+  const [confirmModal, setConfirmModal] = React.useState<{
+    open: boolean
+    title: string
+    message: string
+    confirmText?: string
+    variant?: "danger" | "warning" | "info" | "success"
+    loading?: boolean
+    onConfirm?: () => void
+  }>({
+    open: false,
+    title: "",
+    message: "",
+  })
+
   const assignSubjectForm = useForm({
     subject_id: "",
     teacher_id: "",
@@ -148,9 +164,21 @@ export default function AdminClassShow({
   }
 
   const handleRemoveSubject = (assignmentId: number, subjectName: string) => {
-    if (confirm(`Apakah Anda yakin ingin menghapus mata pelajaran "${subjectName}" dari rombel ${classData.name}?`)) {
-      router.delete(`/admin/classes/${classData.id}/assignments/${assignmentId}`)
-    }
+    setConfirmModal({
+      open: true,
+      title: "Hapus Mata Pelajaran",
+      message: `Apakah Anda yakin ingin menghapus mata pelajaran "${subjectName}" dari rombel ${classData.name}? Seluruh jadwal dan penugasan guru terkait akan dilepas dari rombel ini.`,
+      confirmText: "Hapus Mapel",
+      variant: "danger",
+      onConfirm: () => {
+        setConfirmModal((prev) => ({ ...prev, loading: true }))
+        router.delete(`/admin/classes/${classData.id}/assignments/${assignmentId}`, {
+          onFinish: () => {
+            setConfirmModal((prev) => ({ ...prev, open: false, loading: false }))
+          },
+        })
+      },
+    })
   }
 
   // Form to add student
@@ -169,9 +197,21 @@ export default function AdminClassShow({
   }
 
   const handleRemoveStudent = (studentId: number, studentName: string) => {
-    if (confirm(`Apakah Anda yakin ingin mengeluarkan siswa "${studentName}" dari ${classData.name}?`)) {
-      router.delete(`/admin/classes/${classData.id}/students/${studentId}`)
-    }
+    setConfirmModal({
+      open: true,
+      title: "Keluarkan Siswa",
+      message: `Apakah Anda yakin ingin mengeluarkan siswa "${studentName}" dari rombel ${classData.name}? Siswa ini tidak akan lagi terdaftar dalam rombel ini.`,
+      confirmText: "Keluarkan Siswa",
+      variant: "danger",
+      onConfirm: () => {
+        setConfirmModal((prev) => ({ ...prev, loading: true }))
+        router.delete(`/admin/classes/${classData.id}/students/${studentId}`, {
+          onFinish: () => {
+            setConfirmModal((prev) => ({ ...prev, open: false, loading: false }))
+          },
+        })
+      },
+    })
   }
 
   // Filtered enrolled students list
@@ -598,6 +638,18 @@ export default function AdminClassShow({
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Action Validation / Confirmation Modal */}
+      <ConfirmModal
+        open={confirmModal.open}
+        onClose={() => setConfirmModal((prev) => ({ ...prev, open: false }))}
+        onConfirm={confirmModal.onConfirm}
+        title={confirmModal.title}
+        message={confirmModal.message}
+        confirmText={confirmModal.confirmText}
+        variant={confirmModal.variant}
+        loading={confirmModal.loading}
+      />
     </AdminLayout>
   )
 }

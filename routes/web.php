@@ -9,8 +9,10 @@ use App\Http\Controllers\Admin\TeacherController as AdminTeacherController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Student\AttendanceController as StudentAttendanceController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
+use App\Http\Controllers\Teacher\AssignmentController;
 use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceController;
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
+use App\Http\Controllers\Teacher\LearningController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -77,6 +79,40 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/attendance', [TeacherAttendanceController::class, 'index'])->name('attendance.index');
         Route::get('/attendance/manage', [TeacherAttendanceController::class, 'manage'])->name('attendance.manage');
         Route::post('/attendance', [TeacherAttendanceController::class, 'store'])->name('attendance.store');
+
+        // Manajemen Pembelajaran (Class-Centric Course Room)
+        Route::get('/learning', [LearningController::class, 'index'])->name('learning.index');
+        Route::get('/learning/{course}', [LearningController::class, 'show'])->name('learning.show');
+        Route::post('/learning/{course}/topics', [LearningController::class, 'storeTopic'])->name('learning.topics.store');
+        Route::put('/learning/topics/{topic}', [LearningController::class, 'updateTopic'])->name('learning.topics.update');
+        Route::delete('/learning/topics/{topic}', [LearningController::class, 'destroyTopic'])->name('learning.topics.destroy');
+        Route::post('/learning/topics/{topic}/materials', [LearningController::class, 'storeMaterial'])->name('learning.materials.store');
+        Route::put('/learning/materials/{material}', [LearningController::class, 'updateMaterial'])->name('learning.materials.update');
+        Route::delete('/learning/materials/{material}', [LearningController::class, 'destroyMaterial'])->name('learning.materials.destroy');
+
+        // Manajemen Tugas & Penilaian
+        Route::post('/learning/topics/{topic}/assignments', [AssignmentController::class, 'store'])->name('assignments.store');
+        Route::put('/learning/assignments/{assignment}', [AssignmentController::class, 'update'])->name('assignments.update');
+        Route::delete('/learning/assignments/{assignment}', [AssignmentController::class, 'destroy'])->name('assignments.destroy');
+        Route::get('/assignments/{assignment}', [AssignmentController::class, 'show'])->name('assignments.show');
+        Route::post('/submissions/{submission}/grade', [AssignmentController::class, 'grade'])->name('submissions.grade');
+
+        // Manajemen Pembelajaran (Class-Centric Course Room)
+        Route::get('/learning', [LearningController::class, 'index'])->name('learning.index');
+        Route::get('/learning/{course}', [LearningController::class, 'show'])->name('learning.show');
+        Route::post('/learning/{course}/topics', [LearningController::class, 'storeTopic'])->name('learning.topics.store');
+        Route::put('/learning/topics/{topic}', [LearningController::class, 'updateTopic'])->name('learning.topics.update');
+        Route::delete('/learning/topics/{topic}', [LearningController::class, 'destroyTopic'])->name('learning.topics.destroy');
+        Route::post('/learning/topics/{topic}/materials', [LearningController::class, 'storeMaterial'])->name('learning.materials.store');
+        Route::put('/learning/materials/{material}', [LearningController::class, 'updateMaterial'])->name('learning.materials.update');
+        Route::delete('/learning/materials/{material}', [LearningController::class, 'destroyMaterial'])->name('learning.materials.destroy');
+
+        // Manajemen Tugas & Penilaian
+        Route::post('/learning/topics/{topic}/assignments', [AssignmentController::class, 'store'])->name('assignments.store');
+        Route::put('/learning/assignments/{assignment}', [AssignmentController::class, 'update'])->name('assignments.update');
+        Route::delete('/learning/assignments/{assignment}', [AssignmentController::class, 'destroy'])->name('assignments.destroy');
+        Route::get('/assignments/{assignment}', [AssignmentController::class, 'show'])->name('assignments.show');
+        Route::post('/submissions/{submission}/grade', [AssignmentController::class, 'grade'])->name('submissions.grade');
     });
 
     // Siswa

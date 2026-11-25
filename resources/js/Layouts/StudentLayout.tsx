@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Link, usePage } from "@inertiajs/react"
+import { Link, router, usePage } from "@inertiajs/react"
 import {
   GraduationCap,
   LayoutDashboard,
@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/Button"
 import { Badge } from "@/components/Badge"
 import { Alert } from "@/components/Alert"
+import { ConfirmModal } from "@/components/ConfirmModal"
 import { PageProps } from "@/types"
 
 export interface StudentLayoutProps {
@@ -45,6 +46,18 @@ export function StudentLayout({
   const flash = props.flash
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
   const [isDarkMode, setIsDarkMode] = React.useState(false)
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = React.useState(false)
+  const [isLoggingOut, setIsLoggingOut] = React.useState(false)
+
+  const handleLogout = () => {
+    setIsLoggingOut(true)
+    router.post("/logout", {}, {
+      onFinish: () => {
+        setIsLoggingOut(false)
+        setIsLogoutModalOpen(false)
+      },
+    })
+  }
 
   // Initialize theme from document or localStorage
   React.useEffect(() => {
@@ -206,15 +219,14 @@ export function StudentLayout({
                     NISN: {user.identifier || "-"}
                   </span>
                 </div>
-                <Link
-                  href="/logout"
-                  method="post"
-                  as="button"
+                <button
+                  type="button"
+                  onClick={() => setIsLogoutModalOpen(true)}
                   className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-muted transition-colors ml-1 cursor-pointer"
                   title="Keluar"
                 >
                   <LogOut className="size-4" />
-                </Link>
+                </button>
               </div>
 
               {/* Mobile Menu Hamburger */}
@@ -247,15 +259,17 @@ export function StudentLayout({
                   </span>
                 </div>
               </div>
-              <Link
-                href="/logout"
-                method="post"
-                as="button"
-                className="text-xs text-destructive hover:underline flex items-center gap-1 font-medium"
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false)
+                  setIsLogoutModalOpen(true)
+                }}
+                className="text-xs text-destructive hover:underline flex items-center gap-1 font-medium cursor-pointer"
               >
                 <LogOut className="size-3.5" />
                 Keluar
-              </Link>
+              </button>
             </div>
 
             <div className="space-y-1">
@@ -362,6 +376,20 @@ export function StudentLayout({
           </div>
         </div>
       </footer>
+
+      {/* Logout Confirmation Modal */}
+      <ConfirmModal
+        open={isLogoutModalOpen}
+        onClose={() => setIsLogoutModalOpen(false)}
+        onConfirm={handleLogout}
+        title="Konfirmasi Keluar"
+        message="Apakah Anda yakin ingin keluar dari akun ini? Sesi Anda saat ini akan diakhiri."
+        confirmText="Ya, Keluar"
+        cancelText="Batal"
+        variant="danger"
+        icon={<LogOut className="size-5" />}
+        loading={isLoggingOut}
+      />
     </div>
   )
 }

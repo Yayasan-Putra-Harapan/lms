@@ -12,7 +12,8 @@ import {
 import { cn } from "cn"
 
 export interface ModalProps {
-  open: boolean
+  open?: boolean
+  isOpen?: boolean
   onClose?: () => void
   onOpenChange?: (open: boolean) => void
   title?: React.ReactNode
@@ -21,7 +22,7 @@ export interface ModalProps {
   footer?: React.ReactNode
   className?: string
   showCloseButton?: boolean
-  maxWidth?: "sm" | "md" | "lg" | "xl" | "2xl"
+  maxWidth?: "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl"
 }
 
 const maxWidthMap = {
@@ -30,10 +31,13 @@ const maxWidthMap = {
   lg: "sm:max-w-lg",
   xl: "sm:max-w-xl",
   "2xl": "sm:max-w-2xl",
+  "3xl": "sm:max-w-3xl",
+  "4xl": "sm:max-w-4xl",
 }
 
 export function Modal({
   open,
+  isOpen,
   onClose,
   onOpenChange,
   title,
@@ -44,15 +48,17 @@ export function Modal({
   showCloseButton = true,
   maxWidth = "md",
 }: ModalProps) {
-  const handleOpenChange = (isOpen: boolean) => {
-    onOpenChange?.(isOpen)
-    if (!isOpen) {
+  const isModalOpen = open ?? isOpen ?? false
+
+  const handleOpenChange = (isOpenState: boolean) => {
+    onOpenChange?.(isOpenState)
+    if (!isOpenState) {
       onClose?.()
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={isModalOpen} onOpenChange={handleOpenChange}>
       <DialogContent
         showCloseButton={showCloseButton}
         className={cn(maxWidthMap[maxWidth], className)}

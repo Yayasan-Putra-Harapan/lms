@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Head, usePage } from "@inertiajs/react"
+import { Head, Link, usePage } from "@inertiajs/react"
 import { TeacherLayout } from "@/Layouts/TeacherLayout"
 import {
   BookOpen,
@@ -10,11 +10,14 @@ import {
   Award,
   Calendar,
   Sparkles,
+  ArrowRight,
+  GraduationCap,
 } from "lucide-react"
 import { Badge } from "@/components/Badge"
 import { PageProps } from "@/types"
 
 interface TeachingAssignment {
+  course_id?: number
   class_id: number
   class_name: string
   class_level: string
@@ -173,29 +176,39 @@ export default function TeacherDashboard({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {teachingAssignments.map((assignment, index) => (
-              <div
-                key={`${assignment.class_id}-${assignment.subject_id}-${index}`}
-                className="p-4 rounded-xl border border-border bg-muted/20 hover:bg-muted/40 transition-colors space-y-1.5"
-              >
-                <div className="flex items-center justify-between">
-                  <Badge variant="secondary" className="text-[11px]">
-                    {assignment.class_name}
-                  </Badge>
-                  <span className="text-xs text-muted-foreground font-mono">
-                    {assignment.subject_code}
-                  </span>
-                </div>
-                <div>
-                  <h4 className="font-semibold text-sm text-foreground">
-                    {assignment.subject_name}
-                  </h4>
-                  <p className="text-xs text-muted-foreground">
-                    Tingkat {assignment.class_level}
-                  </p>
-                </div>
-              </div>
-            ))}
+            {teachingAssignments.map((assignment, index) => {
+              const targetHref = assignment.course_id
+                ? `/teacher/learning/${assignment.course_id}`
+                : "/teacher/learning";
+
+              return (
+                <Link
+                  key={`${assignment.class_id}-${assignment.subject_id}-${index}`}
+                  href={targetHref}
+                  className="group p-4 rounded-xl border border-border bg-card hover:border-primary/50 hover:shadow-xs transition-all flex flex-col justify-between space-y-2 cursor-pointer"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <Badge variant="secondary" className="text-[11px] font-normal">
+                        {assignment.class_name}
+                      </Badge>
+                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground group-hover:text-primary transition-colors">
+                        <span>Buka Kelas</span>
+                        <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                      </span>
+                    </div>
+                    <div>
+                      <h4 className="font-semibold text-sm text-foreground group-hover:text-primary transition-colors">
+                        {assignment.subject_name}
+                      </h4>
+                      <p className="text-xs text-muted-foreground">
+                        Kode: {assignment.subject_code} • Tingkat {assignment.class_level}
+                      </p>
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </div>
 
