@@ -22,6 +22,7 @@ import {
   RefreshCw,
   CheckCircle2,
   FileQuestion,
+  PenLine,
 } from "lucide-react"
 
 interface ExamQuestionItem {
@@ -352,6 +353,7 @@ export default function TeacherExamShow({
                   <TableHead>Status</TableHead>
                   <TableHead>Waktu Kumpul</TableHead>
                   <TableHead className="text-center">Nilai Akhir</TableHead>
+                  <TableHead className="text-right">Aksi</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -394,6 +396,26 @@ export default function TeacherExamShow({
                         <span className="inline-block px-2.5 py-1 rounded-md bg-primary/10 text-primary font-bold text-xs">
                           {res.final_score}
                         </span>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">-</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {examQuestions.some((q) => q.type === "essay") &&
+                      res.attempt_id &&
+                      (res.status === "needs_essay_grading" || res.status === "graded") ? (
+                        <Link href={`/teacher/essay-grading/${exam.id}?attempt_id=${res.attempt_id}`}>
+                          <Button
+                            size="xs"
+                            variant={res.status === "needs_essay_grading" ? "default" : "outline"}
+                            className="gap-1.5 text-xs"
+                          >
+                            <PenLine className="size-3" />
+                            <span>
+                              {res.status === "needs_essay_grading" ? "Koreksi Esai" : "Lihat Koreksi"}
+                            </span>
+                          </Button>
+                        </Link>
                       ) : (
                         <span className="text-xs text-muted-foreground">-</span>
                       )}

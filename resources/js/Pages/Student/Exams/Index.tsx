@@ -4,7 +4,7 @@ import { StudentLayout } from "@/Layouts/StudentLayout"
 import { Button } from "@/components/Button"
 import { Badge } from "@/components/Badge"
 import { Modal } from "@/components/Modal"
-import { Calendar, Clock, FileQuestion, KeyRound, PlayCircle } from "lucide-react"
+import { Calendar, ChevronLeft, ChevronRight, Clock, FileQuestion, KeyRound, PlayCircle, Search } from "lucide-react"
 
 interface StudentExamItem {
   id: number
@@ -23,10 +23,37 @@ interface StudentExamItem {
   show_result_after_submit: boolean
 }
 
+const categoryLabels: Record<string, string> = {
+  quiz: "Kuis",
+  uts: "UTS",
+  uas: "UAS",
+  practice: "Latihan",
+}
+
 export default function StudentExamsIndex({ exams = [] }: { exams: StudentExamItem[] }) {
+  const [search, setSearch] = React.useState("")
+  const [categoryFilter, setCategoryFilter] = React.useState<string>("all")
+  const [page, setPage] = React.useState(1)
+  const perPage = 8
   const [selectedExam, setSelectedExam] = React.useState<StudentExamItem | null>(null)
   const [tokenInput, setTokenInput] = React.useState("")
   const [starting, setStarting] = React.useState(false)
+
+  const filteredExams = exams.filter((e) => {
+    if (categoryFilter !== "all" && e.category !== categoryFilter) return false
+    if (search.trim()) {
+      const q = search.toLowerCase()
+      return e.title.toLowerCase().includes(q) || e.subject_name.toLowerCase().includes(q)
+    }
+    return true
+  })
+
+  React.useEffect(() => {
+    setPage(1)
+  }, [search, categoryFilter])
+
+  const totalPages = Math.max(1, Math.ceil(filteredExams.length / perPage))
+  const paginatedExams = filteredExams.slice((page - 1) * perPage, page * perPage)
 
   const handleOpenStart = (exam: StudentExamItem) => {
     if (exam.attempt_status === "in_progress") {
@@ -52,30 +79,69 @@ export default function StudentExamsIndex({ exams = [] }: { exams: StudentExamIt
 
   return (
     <StudentLayout
-      title="Ujian & Kuis CBT"
-      subtitle="Daftar kuis, UTS, dan UAS yang dijadwalkan untuk kelas Anda."
+      title="Ujian dan Latihan"
+      subtitle="Daftar kuis, latihan, UTS, dan UAS yang dijadwalkan untuk kelas Anda."
     >
-      <Head title="Ujian & Kuis CBT" />
+      <Head title="Ujian dan Latihan" />
 
-      {exams.length === 0 ? (
+      <div className="space-y-5">
+        {exams.length > 0 && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <input
+                type="text"
+                placeholder="Cari judul ujian atau mata pelajaran..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-input bg-card"
+              />
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {[
+                { key: "all", label: "Semua" },
+                { key: "quiz", label: "Kuis" },
+                { key: "uts", label: "UTS" },
+                { key: "uas", label: "UAS" },
+                { key: "practice", label: "Latihan" },
+              ].map((cat) => (
+                <button
+                  key={cat.key}
+                  type="button"
+                  onClick={() => setCategoryFilter(cat.key)}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+                    categoryFilter === cat.key
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-card text-muted-foreground border-border hover:text-foreground"
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+      {paginatedExams.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border bg-card p-12 text-center">
           <FileQuestion className="size-10 mx-auto text-muted-foreground/50 mb-3" />
           <h3 className="text-sm font-semibold text-foreground">Belum Ada Jadwal Ujian</h3>
           <p className="text-xs text-muted-foreground max-w-md mx-auto mt-1">
-            Saat ini belum ada kuis atau ujian yang dipublikasikan oleh guru Anda.
+            Saat ini belum ada kuis atau ujian yang sesuai dengan filter Anda.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {exams.map((exam) => (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {paginatedExams.map((exam) => (
             <div
               key={exam.id}
               className="rounded-xl border border-border bg-card p-4 shadow-2xs flex flex-col justify-between gap-4"
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <Badge variant="outline" className="text-[10px] uppercase">
-                    {exam.category}
+                  <Badge variant="outline" className="text-[10px]">
+                    {categoryLabels[exam.category] || exam.category}
                   </Badge>
                   {exam.attempt_status === "graded" && (
                     <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -147,8 +213,38 @@ export default function StudentExamsIndex({ exams = [] }: { exams: StudentExamIt
               </div>
             </div>
           ))}
-        </div>
+          </div>
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between pt-2 text-xs text-muted-foreground">
+              <span>
+                Halaman <strong className="text-foreground">{page}</strong> dari {totalPages}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={page === 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="px-2.5 py-1.5 rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-50 inline-flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <ChevronLeft className="size-3.5" />
+                  <span>Sebelumnya</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={page === totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="px-2.5 py-1.5 rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-50 inline-flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <span>Berikutnya</span>
+                  <ChevronRight className="size-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </>
       )}
+      </div>
 
       {/* Modal Konfirmasi & Token Masuk Ujian */}
       <Modal

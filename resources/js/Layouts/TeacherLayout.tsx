@@ -6,7 +6,6 @@ import {
   Library,
   BookOpen,
   Activity,
-  CheckSquare,
   Award,
 } from "lucide-react"
 
@@ -42,12 +41,12 @@ export function TeacherLayout({
       icon: BookOpen,
     },
     {
-      title: "Bank Soal Induk",
+      title: "Bank Soal",
       href: "/teacher/question-bank",
       icon: Library,
     },
     {
-      title: "Jadwal & Sesi Ujian",
+      title: "Ujian dan Latihan",
       href: "/teacher/exams",
       icon: BookOpen,
     },
@@ -56,11 +55,6 @@ export function TeacherLayout({
       href: "/teacher/cbt-monitoring",
       icon: Activity,
       badge: "Live",
-    },
-    {
-      title: "Koreksi Esai",
-      href: "/teacher/essay-grading",
-      icon: CheckSquare,
     },
     {
       title: "Kalkulasi Nilai",

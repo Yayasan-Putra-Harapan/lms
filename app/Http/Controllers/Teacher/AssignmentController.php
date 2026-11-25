@@ -93,6 +93,28 @@ class AssignmentController extends Controller
     }
 
     /**
+     * Serve/download a student submission file.
+     */
+    public function downloadSubmission(Request $request, Assignment $assignment, AssignmentSubmission $submission): mixed
+    {
+        $user = $request->user();
+
+        if ($assignment->courseTopic->classSubjectTeacher->teacher_id !== $user->id) {
+            abort(403, 'Akses ditolak.');
+        }
+
+        if ($submission->assignment_id !== $assignment->id || ! $submission->file_path) {
+            abort(404, 'Berkas jawaban tidak ditemukan.');
+        }
+
+        if (! Storage::disk('public')->exists($submission->file_path)) {
+            abort(404, 'Berkas tidak ditemukan di penyimpanan.');
+        }
+
+        return Storage::disk('public')->response($submission->file_path);
+    }
+
+    /**
      * Delete an assignment.
      */
     public function destroy(Request $request, Assignment $assignment): RedirectResponse

@@ -17,41 +17,6 @@ class EssayGradingController extends Controller
     public function __construct(public ExamScoringService $scoringService) {}
 
     /**
-     * List exams & student attempts that contain essay questions needing grading.
-     */
-    public function index(Request $request): Response
-    {
-        $user = $request->user();
-
-        $exams = Exam::query()
-            ->whereHas('classSubjectTeacher', fn ($q) => $q->where('teacher_id', $user->id))
-            ->whereHas('questions', fn ($q) => $q->where('type', 'essay'))
-            ->with([
-                'classSubjectTeacher.studentClass',
-                'classSubjectTeacher.subject',
-            ])
-            ->withCount([
-                'attempts as pending_count' => fn ($q) => $q->where('status', 'needs_essay_grading'),
-                'attempts as graded_count' => fn ($q) => $q->where('status', 'graded'),
-            ])
-            ->latest('start_at')
-            ->get()
-            ->map(fn (Exam $exam): array => [
-                'id' => $exam->id,
-                'title' => $exam->title,
-                'category' => $exam->category,
-                'class_name' => $exam->classSubjectTeacher?->studentClass?->name ?? '-',
-                'subject_name' => $exam->classSubjectTeacher?->subject?->name ?? '-',
-                'pending_count' => $exam->pending_count,
-                'graded_count' => $exam->graded_count,
-            ]);
-
-        return Inertia::render('Teacher/EssayGrading/Index', [
-            'exams' => $exams,
-        ]);
-    }
-
-    /**
      * Show essay answers for a specific exam for teacher grading.
      */
     public function show(Request $request, Exam $exam): Response
@@ -69,7 +34,6 @@ class EssayGradingController extends Controller
                 'student:id,name,identifier',
                 'answers' => fn ($q) => $q->whereHas('examQuestion', fn ($eq) => $eq->where('type', 'essay'))->with('examQuestion'),
             ])
-            ->orderByRaw("CASE WHEN status = 'needs_essay_grading' THEN 0 ELSE 1 END")
             ->get()
             ->map(fn (ExamAttempt $attempt): array => [
                 'attempt_id' => $attempt->id,
@@ -90,7 +54,9 @@ class EssayGradingController extends Controller
                     'teacher_feedback' => $ans->teacher_feedback,
                     'is_graded' => $ans->graded_at !== null,
                 ])->values(),
-            ]);
+            ])
+            ->sortBy('student_name')
+            ->values();
 
         return Inertia::render('Teacher/EssayGrading/Show', [
             'exam' => [
@@ -100,6 +66,7 @@ class EssayGradingController extends Controller
                 'subject_name' => $exam->classSubjectTeacher?->subject?->name ?? '-',
             ],
             'attempts' => $attempts,
+            'initialAttemptId' => $request->integer('attempt_id') ?: null,
         ]);
     }
 

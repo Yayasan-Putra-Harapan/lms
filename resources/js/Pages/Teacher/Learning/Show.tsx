@@ -1221,7 +1221,7 @@ export default function TeacherLearningShow({
 
           <div className="space-y-1">
             <label htmlFor="assign-file" className="text-xs font-medium text-foreground">
-              Lampiran Soal / Lembar Kerja Guru (Opsional)
+              Lampiran Soal (Opsional)
             </label>
             <input
               id="assign-file"

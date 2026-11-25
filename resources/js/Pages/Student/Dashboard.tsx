@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Head, usePage } from "@inertiajs/react"
+import { Head, Link, usePage } from "@inertiajs/react"
 import { StudentLayout } from "@/Layouts/StudentLayout"
 import {
   GraduationCap,
@@ -15,6 +15,7 @@ import { Badge } from "@/components/Badge"
 import { PageProps } from "@/types"
 
 interface ClassSubject {
+  course_id: number
   subject_id: number
   subject_name: string
   subject_code: string
@@ -134,9 +135,10 @@ export default function StudentDashboard({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {classSubjects.map((subject) => (
-              <div
+              <Link
                 key={subject.subject_id}
-                className="p-4 rounded-xl border border-border bg-muted/20 hover:bg-muted/40 transition-colors space-y-1.5"
+                href={`/student/courses/${subject.course_id}`}
+                className="p-4 rounded-xl border border-border bg-muted/20 hover:bg-muted/40 hover:border-primary/40 transition-colors space-y-1.5 block"
               >
                 <div className="flex items-center justify-between">
                   <Badge variant="secondary" className="text-[11px] font-mono">
@@ -152,7 +154,7 @@ export default function StudentDashboard({
                     <span>{subject.teacher_name}</span>
                   </p>
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
         </div>

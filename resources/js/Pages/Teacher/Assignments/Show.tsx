@@ -521,25 +521,41 @@ export default function AssignmentShow({ assignment, stats, submissions, topics 
                   {formatDate(selectedSubmission.submitted_at)}
                 </span>
               </div>
+            </div>
+
+            {/* Highlighted Jawaban Siswa */}
+            <div className="rounded-xl border border-primary/25 bg-primary/5 p-4 space-y-3">
+              <p className="text-xs font-bold text-primary uppercase tracking-wider">
+                Jawaban Siswa
+              </p>
+
               {selectedSubmission.file_path && (
-                <div className="flex items-center justify-between pt-1 border-t border-border">
-                  <span className="text-muted-foreground">Lampiran Jawaban:</span>
-                  <a
-                    href={`/storage/${selectedSubmission.file_path}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-medium text-primary hover:underline inline-flex items-center gap-1"
-                  >
-                    Buka Lembar Kerja <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                </div>
+                <a
+                  href={`/teacher/assignments/${assignment.id}/submissions/${selectedSubmission.id}/file`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between gap-3 p-3 rounded-lg border border-primary/20 bg-card hover:border-primary/50 transition-colors group"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="size-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                      <FileText className="size-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
+                        Berkas Jawaban Siswa
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Klik untuk membuka atau mengunduh berkas yang dikumpulkan
+                      </p>
+                    </div>
+                  </div>
+                  <ExternalLink className="size-4 text-primary shrink-0" />
+                </a>
               )}
+
               {selectedSubmission.text_content && (
-                <div className="pt-1 border-t border-border">
-                  <p className="text-muted-foreground mb-1">Jawaban Teks / Catatan:</p>
-                  <p className="bg-card p-2 rounded border border-border text-foreground whitespace-pre-line">
-                    {selectedSubmission.text_content}
-                  </p>
+                <div className="bg-card p-3.5 rounded-lg border border-border text-sm text-foreground whitespace-pre-line leading-relaxed">
+                  {selectedSubmission.text_content}
                 </div>
               )}
             </div>

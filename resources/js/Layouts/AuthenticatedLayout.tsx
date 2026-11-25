@@ -13,8 +13,8 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/Button"
 import { Badge } from "@/components/Badge"
-import { Alert } from "@/components/Alert"
 import { ConfirmModal } from "@/components/ConfirmModal"
+import { FlashToast } from "@/components/FlashToast"
 import { PageProps, UserRole } from "@/types"
 
 export interface NavItem {
@@ -290,19 +290,7 @@ export function AuthenticatedLayout({
 
         {/* Page Content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
-          {/* Flash Messages */}
-          {flash?.success && (
-            <Alert type="success" title="Berhasil" description={flash.success} />
-          )}
-          {flash?.error && (
-            <Alert type="destructive" title="Terjadi Kesalahan" description={flash.error} />
-          )}
-          {flash?.warning && (
-            <Alert type="warning" title="Perhatian" description={flash.warning} />
-          )}
-          {flash?.info && (
-            <Alert type="info" title="Informasi" description={flash.info} />
-          )}
+          <FlashToast flash={flash} errors={props.errors} />
 
           {/* Subtitle / Header details */}
           {subtitle && (

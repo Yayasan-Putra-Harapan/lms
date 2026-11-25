@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\SubjectController as AdminSubjectController;
 use App\Http\Controllers\Admin\TeacherController as AdminTeacherController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Student\AttendanceController as StudentAttendanceController;
+use App\Http\Controllers\Student\CourseController as StudentCourseController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
 use App\Http\Controllers\Student\ExamController as StudentExamController;
 use App\Http\Controllers\Teacher\AssignmentController;
@@ -99,6 +100,7 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/learning/assignments/{assignment}', [AssignmentController::class, 'update'])->name('assignments.update');
         Route::delete('/learning/assignments/{assignment}', [AssignmentController::class, 'destroy'])->name('assignments.destroy');
         Route::get('/assignments/{assignment}', [AssignmentController::class, 'show'])->name('assignments.show');
+        Route::get('/assignments/{assignment}/submissions/{submission}/file', [AssignmentController::class, 'downloadSubmission'])->name('assignments.submissions.file');
         Route::post('/submissions/{submission}/grade', [AssignmentController::class, 'grade'])->name('submissions.grade');
 
         // Bank Soal Induk
@@ -126,7 +128,6 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/exams/questions/{examQuestion}', [TeacherExamController::class, 'detachQuestion'])->name('exams.questions.detach');
 
         // Koreksi Esai
-        Route::get('/essay-grading', [EssayGradingController::class, 'index'])->name('essay-grading.index');
         Route::get('/essay-grading/{exam}', [EssayGradingController::class, 'show'])->name('essay-grading.show');
         Route::post('/essay-grading/attempts/{attempt}', [EssayGradingController::class, 'gradeAttempt'])->name('essay-grading.grade');
     });
@@ -136,7 +137,15 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/dashboard', [StudentDashboardController::class, 'index'])->name('dashboard');
         Route::get('/attendance', [StudentAttendanceController::class, 'index'])->name('attendance.index');
 
-        // Ujian / Kuis CBT
+        // Mata Pelajaran & Tugas
+        Route::get('/courses', [StudentCourseController::class, 'index'])->name('courses.index');
+        Route::get('/courses/{course}', [StudentCourseController::class, 'show'])->name('courses.show');
+        Route::get('/assignments/{assignment}', [StudentCourseController::class, 'showAssignment'])->name('assignments.show');
+        Route::get('/assignments/{assignment}/file', [StudentCourseController::class, 'downloadAssignmentFile'])->name('assignments.file');
+        Route::post('/assignments/{assignment}/submit', [StudentCourseController::class, 'submitAssignment'])->name('assignments.submit');
+        Route::post('/assignments/{assignment}/toggle-complete', [StudentCourseController::class, 'toggleAssignmentCompletion'])->name('assignments.toggle-complete');
+
+        // Ujian dan Latihan CBT
         Route::get('/cbt', [StudentExamController::class, 'index'])->name('cbt.index');
         Route::post('/cbt/{exam}/start', [StudentExamController::class, 'start'])->name('cbt.start');
         Route::get('/cbt/{exam}/attempt', [StudentExamController::class, 'attempt'])->name('cbt.attempt');

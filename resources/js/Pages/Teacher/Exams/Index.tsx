@@ -12,6 +12,7 @@ import {
   Users,
   ArrowRight,
   KeyRound,
+  Search,
 } from "lucide-react"
 
 interface TopicOption {
@@ -64,6 +65,19 @@ const statusBadges: Record<ExamItem["status"], { label: string; className: strin
 
 export default function TeacherExamsIndex({ exams = [], courses = [] }: Props) {
   const [modalOpen, setModalOpen] = React.useState(false)
+  const [searchQuery, setSearchQuery] = React.useState("")
+
+  const filteredExams = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return exams
+    return exams.filter(
+      (exam) =>
+        exam.title.toLowerCase().includes(q) ||
+        exam.subject_name.toLowerCase().includes(q) ||
+        exam.class_name.toLowerCase().includes(q) ||
+        categoryLabels[exam.category].toLowerCase().includes(q)
+    )
+  }, [exams, searchQuery])
 
   const defaultStart = new Date()
   defaultStart.setMinutes(0, 0, 0)
@@ -110,6 +124,19 @@ export default function TeacherExamsIndex({ exams = [], courses = [] }: Props) {
       <Head title="Jadwal & Sesi Ujian" />
 
       <div className="space-y-4">
+        {exams.length > 0 && (
+          <div className="relative max-w-sm">
+            <Search className="size-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari judul ujian, mata pelajaran, atau kelas..."
+              className="w-full text-xs pl-9 pr-3 py-2 rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+            />
+          </div>
+        )}
+
         {exams.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border bg-card p-12 text-center">
             <Calendar className="size-10 mx-auto text-muted-foreground/50 mb-3" />
@@ -122,9 +149,17 @@ export default function TeacherExamsIndex({ exams = [], courses = [] }: Props) {
               <span>Buat Sesi Ujian</span>
             </Button>
           </div>
+        ) : filteredExams.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border bg-card p-10 text-center">
+            <Search className="size-8 mx-auto text-muted-foreground/50 mb-2.5" />
+            <h3 className="text-sm font-semibold text-foreground">Ujian Tidak Ditemukan</h3>
+            <p className="text-xs text-muted-foreground mt-1">
+              Tidak ada sesi ujian yang cocok dengan kata kunci &ldquo;{searchQuery}&rdquo;.
+            </p>
+          </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {exams.map((exam) => (
+            {filteredExams.map((exam) => (
               <div
                 key={exam.id}
                 className="rounded-xl border border-border bg-card p-4 shadow-2xs flex flex-col justify-between gap-4 hover:border-primary/40 transition-all"

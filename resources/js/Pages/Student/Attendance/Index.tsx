@@ -13,6 +13,8 @@ import {
   Award,
   BookOpen,
   Info,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react"
 import { Badge } from "@/components/Badge"
 import { Alert } from "@/components/Alert"
@@ -96,6 +98,14 @@ export default function StudentAttendance({
         return null
     }
   }
+
+  const [page, setPage] = React.useState(1)
+  const [perPage, setPerPage] = React.useState(10)
+
+  const totalPages = Math.max(1, Math.ceil(records.length / perPage))
+  const paginatedRecords = records.slice((page - 1) * perPage, page * perPage)
+  const fromItem = records.length === 0 ? 0 : (page - 1) * perPage + 1
+  const toItem = Math.min(page * perPage, records.length)
 
   return (
     <StudentLayout
@@ -246,17 +256,17 @@ export default function StudentAttendance({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {records.length === 0 ? (
+                  {paginatedRecords.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={5} className="text-center py-8 text-xs text-muted-foreground">
                         Belum ada data presensi yang dicatat untuk Anda pada semester ini.
                       </TableCell>
                     </TableRow>
                   ) : (
-                    records.map((rec, index) => (
+                    paginatedRecords.map((rec, index) => (
                       <TableRow key={rec.id}>
                         <TableCell className="text-center font-mono text-xs text-muted-foreground">
-                          {index + 1}
+                          {(page - 1) * perPage + index + 1}
                         </TableCell>
                         <TableCell className="font-semibold text-xs text-foreground">
                           {rec.formatted_date}
@@ -281,6 +291,90 @@ export default function StudentAttendance({
                 </TableBody>
               </Table>
             </div>
+
+            {/* Pagination Controls matching Teacher Attendance */}
+            {records.length > 0 && (
+              <div className="px-5 py-3.5 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted-foreground bg-muted/10">
+                <div className="flex items-center gap-3 flex-wrap">
+                  <div className="flex items-center gap-1.5">
+                    <span>Tampilkan</span>
+                    <select
+                      value={perPage}
+                      onChange={(e) => {
+                        setPerPage(Number(e.target.value))
+                        setPage(1)
+                      }}
+                      className="h-7 rounded-md border border-input bg-card px-2 text-xs text-foreground"
+                    >
+                      <option value={10}>10</option>
+                      <option value={25}>25</option>
+                      <option value={50}>50</option>
+                    </select>
+                  </div>
+                  <span>
+                    Menampilkan <strong className="text-foreground">{fromItem}</strong> -{" "}
+                    <strong className="text-foreground">{toItem}</strong> dari{" "}
+                    <strong className="text-foreground">{records.length}</strong> catatan • Halaman{" "}
+                    <strong className="text-foreground">{page}</strong> dari{" "}
+                    <strong className="text-foreground">{totalPages}</strong>
+                  </span>
+                </div>
+
+                {totalPages > 1 && (
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={page === 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      className="h-7 px-2 rounded-md border border-border bg-card hover:bg-muted disabled:opacity-40 inline-flex items-center cursor-pointer disabled:cursor-not-allowed"
+                      title="Halaman Sebelumnya"
+                    >
+                      <ChevronLeft className="size-3.5" />
+                    </button>
+
+                    {Array.from({ length: totalPages }, (_, i) => i + 1)
+                      .filter((p) => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
+                      .reduce<(number | string)[]>((acc, p, idx, arr) => {
+                        if (idx > 0 && p - (arr[idx - 1] as number) > 1) {
+                          acc.push(`ellipsis-${p}`)
+                        }
+                        acc.push(p)
+                        return acc
+                      }, [])
+                      .map((item) =>
+                        typeof item === "string" ? (
+                          <span key={item} className="px-1.5 text-muted-foreground">
+                            ...
+                          </span>
+                        ) : (
+                          <button
+                            key={item}
+                            type="button"
+                            onClick={() => setPage(item)}
+                            className={`h-7 min-w-7 px-2 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                              item === page
+                                ? "bg-primary text-primary-foreground"
+                                : "border border-border bg-card hover:bg-muted text-foreground"
+                            }`}
+                          >
+                            {item}
+                          </button>
+                        )
+                      )}
+
+                    <button
+                      type="button"
+                      disabled={page === totalPages}
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      className="h-7 px-2 rounded-md border border-border bg-card hover:bg-muted disabled:opacity-40 inline-flex items-center cursor-pointer disabled:cursor-not-allowed"
+                      title="Halaman Berikutnya"
+                    >
+                      <ChevronRight className="size-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

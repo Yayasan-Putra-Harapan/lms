@@ -3,9 +3,9 @@ import { Link, router, usePage } from "@inertiajs/react"
 import {
   GraduationCap,
   LayoutDashboard,
+  BookOpen,
   MonitorPlay,
   CalendarCheck,
-  FileText,
   Sun,
   Moon,
   Bell,
@@ -17,8 +17,8 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/Button"
 import { Badge } from "@/components/Badge"
-import { Alert } from "@/components/Alert"
 import { ConfirmModal } from "@/components/ConfirmModal"
+import { FlashToast } from "@/components/FlashToast"
 import { PageProps } from "@/types"
 
 export interface StudentLayoutProps {
@@ -87,27 +87,26 @@ export function StudentLayout({
 
   const currentPath = typeof window !== "undefined" ? window.location.pathname : ""
 
-  const navItems = [
+  const navItems: { title: string; href: string; icon: React.ComponentType<{ className?: string }>; badge?: string }[] = [
     {
       title: "Beranda",
       href: "/student/dashboard",
       icon: LayoutDashboard,
     },
     {
-      title: "Ujian CBT",
+      title: "Mata Pelajaran",
+      href: "/student/courses",
+      icon: BookOpen,
+    },
+    {
+      title: "Ujian dan Latihan",
       href: "/student/cbt",
       icon: MonitorPlay,
-      badge: "CBT",
     },
     {
       title: "Kehadiran Saya",
       href: "/student/attendance",
       icon: CalendarCheck,
-    },
-    {
-      title: "Nilai & Rapor",
-      href: "/student/grades",
-      icon: FileText,
     },
   ]
 
@@ -343,19 +342,7 @@ export function StudentLayout({
 
       {/* Main Student Page Content (Spacious, No Sidebar) */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        {/* Flash Notifications */}
-        {flash?.success && (
-          <Alert type="success" title="Berhasil" description={flash.success} />
-        )}
-        {flash?.error && (
-          <Alert type="destructive" title="Terjadi Kesalahan" description={flash.error} />
-        )}
-        {flash?.warning && (
-          <Alert type="warning" title="Perhatian" description={flash.warning} />
-        )}
-        {flash?.info && (
-          <Alert type="info" title="Informasi" description={flash.info} />
-        )}
+        <FlashToast flash={flash} />
 
         {children}
       </main>

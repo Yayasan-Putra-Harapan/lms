@@ -31,7 +31,7 @@ class ExamController extends Controller
 
         $exams = Exam::query()
             ->whereIn('class_subject_teacher_id', $courseIds)
-            ->whereIn('status', ['published', 'closed'])
+            ->where('status', 'published')
             ->with([
                 'classSubjectTeacher.subject:id,name,code',
                 'classSubjectTeacher.teacher:id,name',

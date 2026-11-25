@@ -1,0 +1,353 @@
+<?php
+
+namespace App\Http\Controllers\Student;
+
+use App\Http\Controllers\Controller;
+use App\Models\Assignment;
+use App\Models\AssignmentCompletion;
+use App\Models\AssignmentSubmission;
+use App\Models\ClassSubjectTeacher;
+use App\Models\CourseTopic;
+use App\Models\Exam;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class CourseController extends Controller
+{
+    /**
+     * List all subjects/courses enrolled by the student's class.
+     */
+    public function index(Request $request): Response
+    {
+        $user = $request->user();
+        $classIds = $user->studentClasses()->pluck('student_classes.id')->all();
+
+        $courses = ClassSubjectTeacher::query()
+            ->whereIn('student_class_id', $classIds)
+            ->with([
+                'subject:id,name,code',
+                'teacher:id,name',
+                'studentClass:id,name',
+            ])
+            ->withCount([
+                'topics as published_topics_count' => fn ($q) => $q->where('is_published', true),
+            ])
+            ->get()
+            ->map(function (ClassSubjectTeacher $course) use ($user): array {
+                $topicIds = CourseTopic::where('class_subject_teacher_id', $course->id)
+                    ->where('is_published', true)
+                    ->pluck('id');
+
+                $assignmentIds = Assignment::whereIn('course_topic_id', $topicIds)->pluck('id');
+                $submittedCount = AssignmentSubmission::whereIn('assignment_id', $assignmentIds)
+                    ->where('student_id', $user->id)
+                    ->count();
+
+                return [
+                    'id' => $course->id,
+                    'subject_name' => $course->subject?->name ?? '-',
+                    'subject_code' => $course->subject?->code ?? '-',
+                    'teacher_name' => $course->teacher?->name ?? '-',
+                    'class_name' => $course->studentClass?->name ?? '-',
+                    'published_topics_count' => $course->published_topics_count,
+                    'pending_assignments_count' => max(0, $assignmentIds->count() - $submittedCount),
+                ];
+            });
+
+        return Inertia::render('Student/Courses/Index', [
+            'courses' => $courses,
+        ]);
+    }
+
+    /**
+     * Show course room with published topics, materials, assignments, and linked quizzes.
+     */
+    public function show(Request $request, ClassSubjectTeacher $course): Response
+    {
+        $user = $request->user();
+        $this->authorizeStudentCourse($user->id, $course);
+
+        $course->load(['subject:id,name,code', 'teacher:id,name', 'studentClass:id,name']);
+
+        $topics = CourseTopic::query()
+            ->where('class_subject_teacher_id', $course->id)
+            ->where('is_published', true)
+            ->with(['materials', 'assignments'])
+            ->orderBy('order')
+            ->get();
+
+        $assignmentIds = $topics->flatMap->assignments->pluck('id')->all();
+        $submissions = AssignmentSubmission::whereIn('assignment_id', $assignmentIds)
+            ->where('student_id', $user->id)
+            ->get()
+            ->keyBy('assignment_id');
+        $completions = AssignmentCompletion::whereIn('assignment_id', $assignmentIds)
+            ->where('student_id', $user->id)
+            ->pluck('assignment_id')
+            ->flip();
+
+        $topicExams = Exam::query()
+            ->where('class_subject_teacher_id', $course->id)
+            ->whereNotNull('course_topic_id')
+            ->where('status', 'published')
+            ->with(['attempts' => fn ($q) => $q->where('student_id', $user->id)])
+            ->get()
+            ->groupBy('course_topic_id');
+
+        $formattedTopics = $topics->map(function (CourseTopic $topic) use ($submissions, $completions, $topicExams): array {
+            $exams = ($topicExams->get($topic->id) ?? collect())->map(function (Exam $exam): array {
+                $attempt = $exam->attempts->first();
+
+                return [
+                    'id' => $exam->id,
+                    'title' => $exam->title,
+                    'category' => $exam->category,
+                    'duration_minutes' => $exam->duration_minutes,
+                    'attempt_status' => $attempt?->status ?? 'not_started',
+                    'final_score' => $exam->show_result_after_submit && $attempt?->status === 'graded' ? $attempt->final_score : null,
+                ];
+            })->values();
+
+            return [
+                'id' => $topic->id,
+                'title' => $topic->title,
+                'order' => $topic->order,
+                'formatted_date' => $topic->date ? $topic->date->translatedFormat('d M Y') : null,
+                'description' => $topic->description,
+                'materials' => $topic->materials->map(fn ($mat): array => [
+                    'id' => $mat->id,
+                    'title' => $mat->title,
+                    'type' => $mat->type,
+                    'file_path' => $mat->file_path ? Storage::url($mat->file_path) : null,
+                    'file_name' => $mat->file_name,
+                    'link_url' => $mat->link_url,
+                ])->values(),
+                'assignments' => $topic->assignments->map(function (Assignment $assign) use ($submissions, $completions): array {
+                    $sub = $submissions->get($assign->id);
+                    $isSubmitted = $sub !== null && in_array($sub->status, ['submitted', 'late', 'graded'], true);
+
+                    return [
+                        'id' => $assign->id,
+                        'title' => $assign->title,
+                        'instructions' => $assign->instructions,
+                        'formatted_due_date' => $assign->due_date->translatedFormat('d M Y, H:i'),
+                        'is_overdue' => now()->gt($assign->due_date),
+                        'status' => $sub?->status ?? 'not_submitted',
+                        'score' => $sub?->score,
+                        'max_score' => $assign->max_score,
+                        'is_submitted' => $isSubmitted,
+                        'is_done' => $isSubmitted || $completions->has($assign->id),
+                    ];
+                })->values(),
+                'exams' => $exams,
+            ];
+        });
+
+        return Inertia::render('Student/Courses/Show', [
+            'course' => [
+                'id' => $course->id,
+                'subject_name' => $course->subject?->name ?? '-',
+                'subject_code' => $course->subject?->code ?? '-',
+                'teacher_name' => $course->teacher?->name ?? '-',
+                'class_name' => $course->studentClass?->name ?? '-',
+            ],
+            'topics' => $formattedTopics,
+        ]);
+    }
+
+    /**
+     * Show assignment details and student submission form/status.
+     */
+    public function showAssignment(Request $request, Assignment $assignment): Response
+    {
+        $user = $request->user();
+        $course = $assignment->courseTopic->classSubjectTeacher;
+        $this->authorizeStudentCourse($user->id, $course);
+
+        $course->load(['subject:id,name', 'teacher:id,name', 'studentClass:id,name']);
+        $submission = AssignmentSubmission::where('assignment_id', $assignment->id)
+            ->where('student_id', $user->id)
+            ->first();
+
+        $isPastDue = now()->gt($assignment->due_date);
+        $canSubmit = ($submission?->status !== 'graded') && (! $isPastDue || $assignment->allow_late_submission);
+
+        return Inertia::render('Student/Assignments/Show', [
+            'assignment' => [
+                'id' => $assignment->id,
+                'title' => $assignment->title,
+                'instructions' => $assignment->instructions,
+                'formatted_due_date' => $assignment->due_date->translatedFormat('l, d F Y - H:i'),
+                'is_past_due' => $isPastDue,
+                'allow_late_submission' => $assignment->allow_late_submission,
+                'max_score' => $assignment->max_score,
+                'file_url' => $assignment->file_path ? route('student.assignments.file', $assignment->id) : null,
+                'file_name' => $assignment->file_name,
+                'course_id' => $course->id,
+                'subject_name' => $course->subject?->name ?? '-',
+                'teacher_name' => $course->teacher?->name ?? '-',
+                'topic_title' => $assignment->courseTopic->title,
+            ],
+            'submission' => $submission ? [
+                'id' => $submission->id,
+                'file_url' => $submission->file_path ? Storage::url($submission->file_path) : null,
+                'file_name' => $submission->file_name,
+                'student_notes' => $submission->student_notes,
+                'formatted_submitted_at' => $submission->submitted_at?->translatedFormat('d M Y, H:i'),
+                'status' => $submission->status,
+                'score' => $submission->score,
+                'feedback' => $submission->feedback,
+                'formatted_graded_at' => $submission->graded_at?->translatedFormat('d M Y, H:i'),
+            ] : null,
+            'canSubmit' => $canSubmit,
+        ]);
+    }
+
+    /**
+     * Store or update a student's assignment submission.
+     */
+    public function submitAssignment(Request $request, Assignment $assignment): RedirectResponse
+    {
+        $user = $request->user();
+        $course = $assignment->courseTopic->classSubjectTeacher;
+        $this->authorizeStudentCourse($user->id, $course);
+
+        $existing = AssignmentSubmission::where('assignment_id', $assignment->id)
+            ->where('student_id', $user->id)
+            ->first();
+
+        if ($existing && $existing->status === 'graded') {
+            return back()->with('error', 'Tugas ini sudah dinilai oleh guru sehingga tidak dapat diubah lagi.');
+        }
+
+        $isPastDue = now()->gt($assignment->due_date);
+        if ($isPastDue && ! $assignment->allow_late_submission) {
+            return back()->with('error', 'Batas waktu pengumpulan tugas telah berakhir.');
+        }
+
+        $validated = $request->validate([
+            'student_notes' => ['nullable', 'string', 'max:10000'],
+            'file' => ['nullable', 'file', 'max:20480'],
+        ]);
+
+        if (! $request->hasFile('file') && trim((string) ($validated['student_notes'] ?? '')) === '' && ! $existing?->file_path) {
+            return back()->withErrors([
+                'student_notes' => 'Silakan tulis jawaban atau unggah berkas tugas terlebih dahulu.',
+            ]);
+        }
+
+        $filePath = $existing?->file_path;
+        $fileName = $existing?->file_name;
+        $fileSize = $existing?->file_size;
+
+        if ($request->hasFile('file')) {
+            if ($filePath && Storage::disk('public')->exists($filePath)) {
+                Storage::disk('public')->delete($filePath);
+            }
+            $uploaded = $request->file('file');
+            $fileName = $uploaded->getClientOriginalName();
+            $fileSize = $uploaded->getSize();
+            $filePath = $uploaded->store('assignment-submissions', 'public');
+        }
+
+        AssignmentSubmission::updateOrCreate(
+            [
+                'assignment_id' => $assignment->id,
+                'student_id' => $user->id,
+            ],
+            [
+                'file_path' => $filePath,
+                'file_name' => $fileName,
+                'file_size' => $fileSize,
+                'student_notes' => $validated['student_notes'] ?? $existing?->student_notes,
+                'submitted_at' => now(),
+                'status' => $isPastDue ? 'late' : 'submitted',
+            ]
+        );
+
+        AssignmentCompletion::firstOrCreate(
+            [
+                'assignment_id' => $assignment->id,
+                'student_id' => $user->id,
+            ],
+            [
+                'completed_at' => now(),
+            ]
+        );
+
+        return back()->with('success', 'Tugas berhasil dikumpulkan.');
+    }
+
+    /**
+     * Toggle manual completion status ("Tandai Selesai") for an assignment.
+     */
+    public function toggleAssignmentCompletion(Request $request, Assignment $assignment): RedirectResponse
+    {
+        $user = $request->user();
+        $course = $assignment->courseTopic->classSubjectTeacher;
+        $this->authorizeStudentCourse($user->id, $course);
+
+        $isSubmitted = AssignmentSubmission::where('assignment_id', $assignment->id)
+            ->where('student_id', $user->id)
+            ->whereIn('status', ['submitted', 'late', 'graded'])
+            ->exists();
+
+        if ($isSubmitted) {
+            AssignmentCompletion::firstOrCreate(
+                ['assignment_id' => $assignment->id, 'student_id' => $user->id],
+                ['completed_at' => now()]
+            );
+
+            return back()->with('info', 'Tugas yang sudah dikumpulkan otomatis ditandai selesai.');
+        }
+
+        $existing = AssignmentCompletion::where('assignment_id', $assignment->id)
+            ->where('student_id', $user->id)
+            ->first();
+
+        if ($existing) {
+            $existing->delete();
+
+            return back()->with('success', 'Tanda selesai tugas dibatalkan.');
+        }
+
+        AssignmentCompletion::create([
+            'assignment_id' => $assignment->id,
+            'student_id' => $user->id,
+            'completed_at' => now(),
+        ]);
+
+        return back()->with('success', 'Tugas ditandai selesai.');
+    }
+
+    /**
+     * Serve/download assignment attachment file for enrolled students.
+     */
+    public function downloadAssignmentFile(Request $request, Assignment $assignment): mixed
+    {
+        $user = $request->user();
+        $course = $assignment->courseTopic->classSubjectTeacher;
+        $this->authorizeStudentCourse($user->id, $course);
+
+        if (! $assignment->file_path || ! Storage::disk('public')->exists($assignment->file_path)) {
+            abort(404, 'Berkas lampiran tidak ditemukan.');
+        }
+
+        return Storage::disk('public')->response($assignment->file_path);
+    }
+
+    protected function authorizeStudentCourse(int $studentId, ClassSubjectTeacher $course): void
+    {
+        $isEnrolled = $course->studentClass
+            ->students()
+            ->where('users.id', $studentId)
+            ->exists();
+
+        if (! $isEnrolled) {
+            abort(403, 'Anda tidak terdaftar di kelas untuk mata pelajaran ini.');
+        }
+    }
+}

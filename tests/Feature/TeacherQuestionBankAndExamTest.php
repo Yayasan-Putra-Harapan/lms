@@ -391,16 +391,15 @@ class TeacherQuestionBankAndExamTest extends TestCase
             ],
         ])->assertSessionHasErrors('scores');
 
-        // 6. Verify Essay Grading Index & Show pages and authorization
+        // 6. Verify Essay Grading Show page, attempt_id focus, and authorization
         $this->actingAs($this->teacher)
-            ->get(route('teacher.essay-grading.index'))
+            ->get(route('teacher.essay-grading.show', ['exam' => $exam->id, 'attempt_id' => $attempt->id]))
             ->assertStatus(200)
-            ->assertInertia(fn ($page) => $page->component('Teacher/EssayGrading/Index')->has('exams', 1));
-
-        $this->actingAs($this->teacher)
-            ->get(route('teacher.essay-grading.show', $exam->id))
-            ->assertStatus(200)
-            ->assertInertia(fn ($page) => $page->component('Teacher/EssayGrading/Show')->has('attempts', 1));
+            ->assertInertia(fn ($page) => $page
+                ->component('Teacher/EssayGrading/Show')
+                ->has('attempts', 1)
+                ->where('initialAttemptId', $attempt->id)
+            );
 
         $this->actingAs($this->otherTeacher)
             ->get(route('teacher.essay-grading.show', $exam->id))
@@ -648,5 +647,12 @@ class TeacherQuestionBankAndExamTest extends TestCase
         $attempt->refresh();
         $this->assertSame('graded', $attempt->status);
         $this->assertEquals(100.0, $attempt->final_score);
+
+        // Closed exam must NOT appear on student CBT index
+        $exam->update(['status' => 'closed']);
+        $this->actingAs($this->student)
+            ->get(route('student.cbt.index'))
+            ->assertStatus(200)
+            ->assertInertia(fn ($page) => $page->component('Student/Exams/Index')->has('exams', 0));
     }
 }

@@ -402,5 +402,18 @@ class TeacherLearningManagementTest extends TestCase
         $this->actingAs($this->otherTeacher)->get(route('teacher.assignments.show', $assignment->id))->assertStatus(403);
         $this->actingAs($this->otherTeacher)->delete(route('teacher.assignments.destroy', $assignment->id))->assertStatus(403);
         $this->actingAs($this->otherTeacher)->post(route('teacher.submissions.grade', $submission->id), ['score' => 100])->assertStatus(403);
+
+        // Submission file download authorization & response
+        Storage::fake('public');
+        $filePath = UploadedFile::fake()->create('jawaban-siswa.pdf', 100)->store('assignment-submissions', 'public');
+        $submission->update(['file_path' => $filePath, 'file_name' => 'jawaban-siswa.pdf']);
+
+        $this->actingAs($this->teacher)
+            ->get(route('teacher.assignments.submissions.file', [$assignment->id, $submission->id]))
+            ->assertStatus(200);
+
+        $this->actingAs($this->otherTeacher)
+            ->get(route('teacher.assignments.submissions.file', [$assignment->id, $submission->id]))
+            ->assertStatus(403);
     }
 }
