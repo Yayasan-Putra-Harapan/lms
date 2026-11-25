@@ -50,4 +50,12 @@ class ClassSubjectTeacher extends Model
     {
         return $this->hasMany(CourseTopic::class, 'class_subject_teacher_id')->orderBy('order');
     }
+
+    /**
+     * Get exams (quizzes, UTS, UAS) for this class-subject.
+     */
+    public function exams(): HasMany
+    {
+        return $this->hasMany(Exam::class, 'class_subject_teacher_id')->orderByDesc('start_at');
+    }
 }

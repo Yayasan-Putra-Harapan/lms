@@ -9,10 +9,14 @@ use App\Http\Controllers\Admin\TeacherController as AdminTeacherController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Student\AttendanceController as StudentAttendanceController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
+use App\Http\Controllers\Student\ExamController as StudentExamController;
 use App\Http\Controllers\Teacher\AssignmentController;
 use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceController;
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
+use App\Http\Controllers\Teacher\EssayGradingController;
+use App\Http\Controllers\Teacher\ExamController as TeacherExamController;
 use App\Http\Controllers\Teacher\LearningController;
+use App\Http\Controllers\Teacher\QuestionBankController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -97,27 +101,46 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/assignments/{assignment}', [AssignmentController::class, 'show'])->name('assignments.show');
         Route::post('/submissions/{submission}/grade', [AssignmentController::class, 'grade'])->name('submissions.grade');
 
-        // Manajemen Pembelajaran (Class-Centric Course Room)
-        Route::get('/learning', [LearningController::class, 'index'])->name('learning.index');
-        Route::get('/learning/{course}', [LearningController::class, 'show'])->name('learning.show');
-        Route::post('/learning/{course}/topics', [LearningController::class, 'storeTopic'])->name('learning.topics.store');
-        Route::put('/learning/topics/{topic}', [LearningController::class, 'updateTopic'])->name('learning.topics.update');
-        Route::delete('/learning/topics/{topic}', [LearningController::class, 'destroyTopic'])->name('learning.topics.destroy');
-        Route::post('/learning/topics/{topic}/materials', [LearningController::class, 'storeMaterial'])->name('learning.materials.store');
-        Route::put('/learning/materials/{material}', [LearningController::class, 'updateMaterial'])->name('learning.materials.update');
-        Route::delete('/learning/materials/{material}', [LearningController::class, 'destroyMaterial'])->name('learning.materials.destroy');
+        // Bank Soal Induk
+        Route::get('/question-bank', [QuestionBankController::class, 'index'])->name('question-bank.index');
+        Route::post('/question-bank', [QuestionBankController::class, 'storeBank'])->name('question-bank.store');
+        Route::get('/question-bank/template', [QuestionBankController::class, 'downloadTemplate'])->name('question-bank.template');
+        Route::get('/question-bank/{questionBank}', [QuestionBankController::class, 'showBank'])->name('question-bank.show');
+        Route::put('/question-bank/{questionBank}', [QuestionBankController::class, 'updateBank'])->name('question-bank.update');
+        Route::delete('/question-bank/{questionBank}', [QuestionBankController::class, 'destroyBank'])->name('question-bank.destroy');
+        Route::post('/question-bank/{questionBank}/questions', [QuestionBankController::class, 'storeQuestion'])->name('question-bank.questions.store');
+        Route::get('/question-bank/questions/{question}/preview', [QuestionBankController::class, 'previewQuestion'])->name('question-bank.questions.preview');
+        Route::put('/question-bank/questions/{question}', [QuestionBankController::class, 'updateQuestion'])->name('question-bank.questions.update');
+        Route::delete('/question-bank/questions/{question}', [QuestionBankController::class, 'destroyQuestion'])->name('question-bank.questions.destroy');
+        Route::post('/question-bank/{questionBank}/import', [QuestionBankController::class, 'importQuestions'])->name('question-bank.import');
 
-        // Manajemen Tugas & Penilaian
-        Route::post('/learning/topics/{topic}/assignments', [AssignmentController::class, 'store'])->name('assignments.store');
-        Route::put('/learning/assignments/{assignment}', [AssignmentController::class, 'update'])->name('assignments.update');
-        Route::delete('/learning/assignments/{assignment}', [AssignmentController::class, 'destroy'])->name('assignments.destroy');
-        Route::get('/assignments/{assignment}', [AssignmentController::class, 'show'])->name('assignments.show');
-        Route::post('/submissions/{submission}/grade', [AssignmentController::class, 'grade'])->name('submissions.grade');
+        // Jadwal & Sesi Ujian (Kuis, UTS, UAS)
+        Route::get('/exams', [TeacherExamController::class, 'index'])->name('exams.index');
+        Route::post('/exams', [TeacherExamController::class, 'store'])->name('exams.store');
+        Route::get('/exams/{exam}', [TeacherExamController::class, 'show'])->name('exams.show');
+        Route::put('/exams/{exam}', [TeacherExamController::class, 'update'])->name('exams.update');
+        Route::delete('/exams/{exam}', [TeacherExamController::class, 'destroy'])->name('exams.destroy');
+        Route::post('/exams/{exam}/token', [TeacherExamController::class, 'regenerateToken'])->name('exams.token');
+        Route::post('/exams/{exam}/questions/attach', [TeacherExamController::class, 'attachQuestions'])->name('exams.questions.attach');
+        Route::post('/exams/{exam}/questions/random', [TeacherExamController::class, 'drawRandomQuestions'])->name('exams.questions.random');
+        Route::delete('/exams/questions/{examQuestion}', [TeacherExamController::class, 'detachQuestion'])->name('exams.questions.detach');
+
+        // Koreksi Esai
+        Route::get('/essay-grading', [EssayGradingController::class, 'index'])->name('essay-grading.index');
+        Route::get('/essay-grading/{exam}', [EssayGradingController::class, 'show'])->name('essay-grading.show');
+        Route::post('/essay-grading/attempts/{attempt}', [EssayGradingController::class, 'gradeAttempt'])->name('essay-grading.grade');
     });
 
     // Siswa
     Route::middleware('role:student')->prefix('student')->name('student.')->group(function () {
         Route::get('/dashboard', [StudentDashboardController::class, 'index'])->name('dashboard');
         Route::get('/attendance', [StudentAttendanceController::class, 'index'])->name('attendance.index');
+
+        // Ujian / Kuis CBT
+        Route::get('/cbt', [StudentExamController::class, 'index'])->name('cbt.index');
+        Route::post('/cbt/{exam}/start', [StudentExamController::class, 'start'])->name('cbt.start');
+        Route::get('/cbt/{exam}/attempt', [StudentExamController::class, 'attempt'])->name('cbt.attempt');
+        Route::post('/cbt/{exam}/answer', [StudentExamController::class, 'saveAnswer'])->name('cbt.answer');
+        Route::post('/cbt/{exam}/submit', [StudentExamController::class, 'submit'])->name('cbt.submit');
     });
 });
