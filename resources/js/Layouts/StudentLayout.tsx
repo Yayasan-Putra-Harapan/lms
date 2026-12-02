@@ -1,9 +1,9 @@
 import * as React from "react"
 import { Link, router, usePage } from "@inertiajs/react"
 import {
-  GraduationCap,
   LayoutDashboard,
   BookOpen,
+  CalendarDays,
   MonitorPlay,
   CalendarCheck,
   Sun,
@@ -12,11 +12,10 @@ import {
   LogOut,
   Menu,
   X,
-  ChevronRight,
-  User as UserIcon,
 } from "lucide-react"
 import { Button } from "@/components/Button"
 import { Badge } from "@/components/Badge"
+import { BrandLogo } from "@/components/BrandLogo"
 import { ConfirmModal } from "@/components/ConfirmModal"
 import { FlashToast } from "@/components/FlashToast"
 import { PageProps } from "@/types"
@@ -99,6 +98,11 @@ export function StudentLayout({
       icon: BookOpen,
     },
     {
+      title: "Jadwal Pelajaran",
+      href: "/student/schedule",
+      icon: CalendarDays,
+    },
+    {
       title: "Ujian dan Latihan",
       href: "/student/cbt",
       icon: MonitorPlay,
@@ -121,34 +125,22 @@ export function StudentLayout({
   }
 
   return (
-    <div className="min-h-screen bg-muted/20 text-foreground flex flex-col antialiased">
-      {/* Moodle-style Top Navbar */}
-      <header className="sticky top-0 z-40 bg-card/95 backdrop-blur-md border-b border-border shadow-2xs">
+    <div className="min-h-screen bg-background text-foreground flex flex-col antialiased">
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-40 bg-card/95 backdrop-blur-md border-b border-border/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             {/* Brand Logo & Title */}
-            <div className="flex items-center gap-6">
-              <Link href="/student/dashboard" className="flex items-center gap-2.5 group">
-                <div className="size-9 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shadow-xs group-hover:opacity-90 transition-opacity">
-                  <GraduationCap className="size-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm sm:text-base tracking-tight text-foreground">
-                      LMS Putra Harapan
-                    </span>
-                    <Badge variant="secondary" className="text-[10px] hidden sm:inline-flex">
-                      Siswa
-                    </Badge>
-                  </div>
-                  <span className="text-[11px] text-muted-foreground block -mt-0.5 truncate max-w-[150px] sm:max-w-none">
-                    {user.school_name || "Portal Siswa"}
-                  </span>
-                </div>
+            <div className="flex items-center gap-5 min-w-0">
+              <Link href="/student/dashboard" className="flex items-center gap-2.5 shrink-0 group">
+                <BrandLogo size="sm" />
+                <span className="font-bold text-sm sm:text-base tracking-tight text-foreground whitespace-nowrap">
+                  LMS Putra Harapan
+                </span>
               </Link>
 
-              {/* Desktop Horizontal Navigation (Moodle Style) */}
-              <nav className="hidden md:flex items-center gap-1">
+              {/* Desktop Horizontal Navigation */}
+              <nav className="hidden lg:flex items-center gap-1">
                 {navItems.map((item) => {
                   const isActive = currentPath === item.href || (item.href !== "/student/dashboard" && currentPath.startsWith(item.href))
                   const Icon = item.icon
@@ -156,13 +148,13 @@ export function StudentLayout({
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg transition-colors ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors ${
                         isActive
                           ? "bg-primary text-primary-foreground font-semibold shadow-2xs"
                           : "text-muted-foreground hover:text-foreground hover:bg-muted/70"
                       }`}
                     >
-                      <Icon className="size-4" />
+                      <Icon className="size-3.5 shrink-0" />
                       <span>{item.title}</span>
                       {item.badge && (
                         <span
@@ -206,22 +198,17 @@ export function StudentLayout({
               </Button>
 
               {/* User Profile Card Chip */}
-              <div className="hidden sm:flex items-center gap-2.5 pl-2 border-l border-border">
-                <div className="size-8 rounded-full bg-muted border border-border text-foreground font-semibold text-xs flex items-center justify-center">
+              <div className="hidden sm:flex items-center gap-2.5 pl-2.5 border-l border-border">
+                <div className="size-8 rounded-full bg-brand-soft text-brand-deep dark:text-primary font-semibold text-xs flex items-center justify-center shrink-0">
                   {getInitials(user.name)}
                 </div>
-                <div className="text-left text-xs leading-tight">
-                  <span className="font-semibold text-foreground block truncate max-w-[140px]">
-                    {user.name}
-                  </span>
-                  <span className="text-[11px] text-muted-foreground block font-mono">
-                    NISN: {user.identifier || "-"}
-                  </span>
-                </div>
+                <span className="text-xs font-semibold text-foreground whitespace-nowrap max-w-[140px] truncate">
+                  {user.name}
+                </span>
                 <button
                   type="button"
                   onClick={() => setIsLogoutModalOpen(true)}
-                  className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-muted transition-colors ml-1 cursor-pointer"
+                  className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-muted transition-colors cursor-pointer"
                   title="Keluar"
                 >
                   <LogOut className="size-4" />
@@ -303,29 +290,20 @@ export function StudentLayout({
         )}
       </header>
 
-      {/* Sub-header Breadcrumb & Page Context Banner (Moodle style) */}
-      <section className="bg-card border-b border-border py-4 sm:py-5">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      {/* Main Student Page Content (Spacious, No Sidebar, No Breadcrumb Sub-header) */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <FlashToast flash={flash} />
+
+        {(title || subtitle || actions) && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-1">
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Link href="/student/dashboard" className="hover:text-foreground transition-colors">
-                  LMS Putra Harapan
-                </Link>
-                <ChevronRight className="size-3 text-muted-foreground/60" />
-                <span>Portal Siswa</span>
-                {title && (
-                  <>
-                    <ChevronRight className="size-3 text-muted-foreground/60" />
-                    <span className="text-foreground font-medium">{title}</span>
-                  </>
-                )}
-              </div>
-              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">
-                {title}
-              </h1>
+            <div className="space-y-0.5">
+              {title && (
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                  {title}
+                </h1>
+              )}
               {subtitle && (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs sm:text-sm text-muted-foreground">
                   {subtitle}
                 </p>
               )}
@@ -337,12 +315,7 @@ export function StudentLayout({
               </div>
             )}
           </div>
-        </div>
-      </section>
-
-      {/* Main Student Page Content (Spacious, No Sidebar) */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        <FlashToast flash={flash} />
+        )}
 
         {children}
       </main>

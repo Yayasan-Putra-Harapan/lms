@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 import { Badge } from "@/components/Badge"
 import { Button } from "@/components/Button"
+import { EmptyState } from "@/components/EmptyState"
 import { PageProps } from "@/types"
 
 interface CourseItem {
@@ -63,40 +64,13 @@ export default function TeacherLearningIndex({
       <Head title="Manajemen Pembelajaran" />
 
       <div className="space-y-6">
-        {/* Hero Card */}
-        <div className="rounded-2xl border border-border bg-card p-6 shadow-xs relative overflow-hidden">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <h2 className="text-xl font-bold tracking-tight text-foreground">
-                Kelas & Mata Pelajaran yang Anda Ampu
-              </h2>
-              <p className="text-sm text-muted-foreground max-w-2xl">
-                Pilih ruang kelas di bawah ini untuk mengatur alur pertemuan mingguan, mengunggah modul/materi belajar, dan memberikan penugasan bagi siswa.
-              </p>
-            </div>
-
-            <div className="p-3.5 rounded-xl border border-border bg-muted/30 text-left shrink-0">
-              <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block">
-                Total Alokasi Mengajar
-              </span>
-              <div className="text-xl font-bold text-foreground">
-                {courses.length} Ruang Kelas
-              </div>
-            </div>
-          </div>
-        </div>
-
         {/* Course Grid */}
         {courses.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border p-12 text-center bg-card">
-            <BookOpen className="size-12 mx-auto text-muted-foreground/60 mb-3" />
-            <h3 className="font-semibold text-base text-foreground">
-              Belum Ada Alokasi Mengajar
-            </h3>
-            <p className="text-xs text-muted-foreground max-w-md mx-auto mt-1">
-              Anda belum memiliki jadwal mengampu mata pelajaran di semester aktif ini. Silakan hubungi administrator sekolah untuk penugasan mengajar.
-            </p>
-          </div>
+          <EmptyState
+            icon={<BookOpen className="size-6" />}
+            title="Belum Ada Alokasi Mengajar"
+            description="Anda belum memiliki jadwal mengampu mata pelajaran di semester aktif ini. Silakan hubungi administrator sekolah untuk penugasan mengajar."
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {courses.map((course) => (

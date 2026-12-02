@@ -4,7 +4,8 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
-        <title inertia>{{ config('app.name', 'LMS Yayasan') }}</title>
+        <title inertia>{{ config('app.name', 'LMS Yayasan Putra Harapan') }}</title>
+        <link rel="icon" type="image/jpeg" href="/logo-yayasan.jpg" />
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">

@@ -135,6 +135,7 @@ Route::middleware(['auth'])->group(function () {
     // Siswa
     Route::middleware('role:student')->prefix('student')->name('student.')->group(function () {
         Route::get('/dashboard', [StudentDashboardController::class, 'index'])->name('dashboard');
+        Route::inertia('/schedule', 'Student/Schedule/Index')->name('schedule.index');
         Route::get('/attendance', [StudentAttendanceController::class, 'index'])->name('attendance.index');
 
         // Mata Pelajaran & Tugas

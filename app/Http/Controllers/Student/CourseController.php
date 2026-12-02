@@ -70,6 +70,14 @@ class CourseController extends Controller
         $user = $request->user();
         $this->authorizeStudentCourse($user->id, $course);
 
+        $recent = collect($request->session()->get('recent_courses', []))
+            ->prepend($course->id)
+            ->unique()
+            ->take(4)
+            ->values()
+            ->all();
+        $request->session()->put('recent_courses', $recent);
+
         $course->load(['subject:id,name,code', 'teacher:id,name', 'studentClass:id,name']);
 
         $topics = CourseTopic::query()

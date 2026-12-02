@@ -1,8 +1,9 @@
 import * as React from "react"
-import { Head, Link } from "@inertiajs/react"
+import { Head } from "@inertiajs/react"
 import { StudentLayout } from "@/Layouts/StudentLayout"
-import { Badge } from "@/components/Badge"
-import { BookOpen, ArrowRight, UserCheck, Layers, ClipboardList, Search, ChevronLeft, ChevronRight } from "lucide-react"
+import { CourseCard } from "@/components/CourseCard"
+import { EmptyState } from "@/components/EmptyState"
+import { BookOpen, Search, ChevronLeft, ChevronRight } from "lucide-react"
 
 interface CourseItem {
   id: number
@@ -58,57 +59,33 @@ export default function StudentCoursesIndex({ courses = [] }: { courses: CourseI
         )}
 
       {paginatedCourses.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-card p-12 text-center">
-          <BookOpen className="size-10 mx-auto text-muted-foreground/50 mb-3" />
-          <h3 className="text-sm font-semibold text-foreground">Belum Ada Mata Pelajaran</h3>
-          <p className="text-xs text-muted-foreground max-w-md mx-auto mt-1">
-            {search ? "Tidak ada mata pelajaran yang cocok dengan pencarian Anda." : "Anda belum terdaftar di rombongan belajar dengan mata pelajaran aktif."}
-          </p>
-        </div>
+        <EmptyState
+          icon={<BookOpen className="size-6" />}
+          title="Belum Ada Mata Pelajaran"
+          description={
+            search
+              ? "Tidak ada mata pelajaran yang cocok dengan pencarian Anda."
+              : "Anda belum terdaftar di rombongan belajar dengan mata pelajaran aktif."
+          }
+        />
       ) : (
         <>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {paginatedCourses.map((course) => (
-            <Link
-              key={course.id}
-              href={`/student/courses/${course.id}`}
-              className="rounded-xl border border-border bg-card p-5 shadow-2xs hover:border-primary/40 hover:shadow-xs transition-all flex flex-col justify-between gap-4 group"
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <Badge variant="secondary" className="text-[11px] font-mono">
-                    {course.subject_code}
-                  </Badge>
-                  <ArrowRight className="size-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
-                </div>
-
-                <div>
-                  <h3 className="text-base font-semibold text-foreground group-hover:text-primary transition-colors">
-                    {course.subject_name}
-                  </h3>
-                  <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-1">
-                    <UserCheck className="size-3.5" />
-                    <span>{course.teacher_name}</span>
-                  </p>
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1">
-                  <Layers className="size-3.5" />
-                  <strong className="text-foreground">{course.published_topics_count}</strong> Pertemuan
-                </span>
-                {course.pending_assignments_count > 0 ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                    <ClipboardList className="size-3" />
-                    {course.pending_assignments_count} Tugas Belum Kumpul
-                  </span>
-                ) : (
-                  <span className="text-[11px] text-emerald-600 font-medium">Semua Tugas Selesai</span>
-                )}
-              </div>
-            </Link>
-          ))}
+            {paginatedCourses.map((course, idx) => (
+              <CourseCard
+                key={course.id}
+                href={`/student/courses/${course.id}`}
+                code={course.subject_code}
+                title={course.subject_name}
+                teacherName={course.teacher_name}
+                colorIndex={idx}
+                meta={
+                  course.pending_assignments_count > 0
+                    ? `${course.published_topics_count} Pertemuan • ${course.pending_assignments_count} Tugas Belum Kumpul`
+                    : `${course.published_topics_count} Pertemuan • Semua Tugas Selesai`
+                }
+              />
+            ))}
           </div>
 
           {totalPages > 1 && (
