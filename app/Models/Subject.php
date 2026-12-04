@@ -17,7 +17,18 @@ class Subject extends Model
         'school_id',
         'name',
         'code',
+        'kelompok',
+        'beban_jam',
+        'keterangan',
+        'mdm_synced_at',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'mdm_synced_at' => 'datetime',
+        ];
+    }
 
     public function school(): BelongsTo
     {

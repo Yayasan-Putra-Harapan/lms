@@ -61,10 +61,9 @@ export function AdminLayout({
     },
     {
       title: "Sinkronisasi MDM",
-      href: "#",
+      href: "/admin/mdm-sync",
       icon: RefreshCw,
-      badge: "Integrasi",
-      disabled: true,
+      badge: "MDM",
     },
     {
       title: "Modul CBT & Bank Soal",

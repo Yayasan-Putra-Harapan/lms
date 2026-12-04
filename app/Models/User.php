@@ -11,7 +11,22 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'mdm_id', 'school_id', 'role', 'identifier'])]
+#[Fillable([
+    'name',
+    'username',
+    'email',
+    'password',
+    'mdm_id',
+    'mdm_karyawan_id',
+    'mdm_siswa_id',
+    'mdm_orang_tua_id',
+    'school_id',
+    'role',
+    'identifier',
+    'is_aktif',
+    'foto_url',
+    'mdm_synced_at',
+])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -29,6 +44,8 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => UserRole::class,
+            'is_aktif' => 'boolean',
+            'mdm_synced_at' => 'datetime',
         ];
     }
 
@@ -76,5 +93,15 @@ class User extends Authenticatable
     public function teachingAssignments()
     {
         return $this->hasMany(ClassSubjectTeacher::class, 'teacher_id');
+    }
+
+    public function teacherProfile()
+    {
+        return $this->hasOne(TeacherProfile::class);
+    }
+
+    public function studentProfile()
+    {
+        return $this->hasOne(StudentProfile::class);
     }
 }

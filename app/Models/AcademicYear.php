@@ -18,12 +18,14 @@ class AcademicYear extends Model
         'tanggal_selesai',
         'is_aktif',
         'total_kelas',
+        'mdm_synced_at',
     ];
 
     protected $casts = [
         'is_aktif' => 'boolean',
         'tanggal_mulai' => 'date',
         'tanggal_selesai' => 'date',
+        'mdm_synced_at' => 'datetime',
     ];
 
     public function studentClasses()

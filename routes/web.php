@@ -4,6 +4,7 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Admin\AttendanceController as AdminAttendanceController;
 use App\Http\Controllers\Admin\ClassController as AdminClassController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\MdmSyncController as AdminMdmSyncController;
 use App\Http\Controllers\Admin\SubjectController as AdminSubjectController;
 use App\Http\Controllers\Admin\TeacherController as AdminTeacherController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
@@ -76,6 +77,11 @@ Route::middleware(['auth'])->group(function () {
         Route::put('/subjects/{subject}', [AdminSubjectController::class, 'update'])->name('subjects.update');
 
         Route::get('/attendance', [AdminAttendanceController::class, 'index'])->name('attendance.index');
+
+        // Sinkronisasi Master Data (MDM)
+        Route::get('/mdm-sync', [AdminMdmSyncController::class, 'index'])->name('mdm.index');
+        Route::post('/mdm-sync/check', [AdminMdmSyncController::class, 'check'])->name('mdm.check');
+        Route::post('/mdm-sync/run', [AdminMdmSyncController::class, 'sync'])->name('mdm.sync');
     });
 
     // Guru / Pengawas

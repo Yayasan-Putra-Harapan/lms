@@ -21,10 +21,12 @@ class School extends Model
         'is_aktif',
         'total_siswa',
         'total_karyawan',
+        'mdm_synced_at',
     ];
 
     protected $casts = [
         'is_aktif' => 'boolean',
+        'mdm_synced_at' => 'datetime',
     ];
 
     public function studentClasses()

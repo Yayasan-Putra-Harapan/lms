@@ -11,12 +11,22 @@ class StudentClass extends Model
 
     protected $fillable = [
         'mdm_id',
+        'kode_kelas',
         'school_id',
         'academic_year_id',
         'homeroom_teacher_id',
         'name',
         'level',
+        'kapasitas',
+        'mdm_synced_at',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'mdm_synced_at' => 'datetime',
+        ];
+    }
 
     public function school()
     {
@@ -36,6 +46,7 @@ class StudentClass extends Model
     public function students()
     {
         return $this->belongsToMany(User::class, 'class_student', 'student_class_id', 'student_id')
+            ->withPivot(['mdm_id', 'tanggal_masuk', 'status', 'keterangan'])
             ->withTimestamps();
     }
 

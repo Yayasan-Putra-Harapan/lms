@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'mdm' => [
+        'base_url' => env('MDM_BASE_URL', 'https://mdm.putraharapan.my.id/api'),
+        'token' => env('MDM_API_TOKEN'),
+        'auth_enabled' => env('MDM_AUTH_ENABLED', false),
+        'timeout' => (int) env('MDM_TIMEOUT', 15),
+        'verify_ssl' => env('MDM_VERIFY_SSL', true),
+    ],
+
 ];
