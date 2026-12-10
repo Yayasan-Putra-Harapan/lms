@@ -38,6 +38,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/Table"
+import { TableToolbar } from "@/components/TableToolbar"
+import { TablePagination, useTablePagination } from "@/components/TablePagination"
 
 interface MaterialItem {
   id: number
@@ -404,6 +406,21 @@ export default function TeacherLearningShow({
   const allAssignments = topics.flatMap((t) =>
     t.assignments.map((a) => ({ ...a, topic_title: t.title, topic: t }))
   )
+
+  const [studentSearch, setStudentSearch] = React.useState("")
+  const filteredStudents = React.useMemo(() => {
+    const q = studentSearch.trim().toLowerCase()
+    if (!q) return students
+    return students.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        (s.identifier || "").toLowerCase().includes(q) ||
+        s.email.toLowerCase().includes(q)
+    )
+  }, [students, studentSearch])
+
+  const assignmentPagination = useTablePagination(allAssignments, 10)
+  const studentPagination = useTablePagination(filteredStudents, 10, [studentSearch])
 
   // Palette warna berulang untuk badge pertemuan (soft modern pastel-vibrant)
   const topicColorStyles = [
@@ -847,14 +864,14 @@ export default function TeacherLearningShow({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {allAssignments.length === 0 ? (
+                  {assignmentPagination.paginatedItems.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={6} className="text-center py-8 text-xs text-muted-foreground">
                         Belum ada penugasan yang dibuat pada kelas ini.
                       </TableCell>
                     </TableRow>
                   ) : (
-                    allAssignments.map((assign) => (
+                    assignmentPagination.paginatedItems.map((assign) => (
                       <TableRow key={assign.id}>
                         <TableCell className="font-semibold text-xs text-foreground">
                           {assign.title}
@@ -898,6 +915,16 @@ export default function TeacherLearningShow({
                 </TableBody>
               </Table>
             </div>
+            <TablePagination
+              page={assignmentPagination.page}
+              totalPages={assignmentPagination.totalPages}
+              totalItems={assignmentPagination.totalItems}
+              perPage={assignmentPagination.perPage}
+              startItem={assignmentPagination.startItem}
+              endItem={assignmentPagination.endItem}
+              onPageChange={assignmentPagination.setPage}
+              onPerPageChange={assignmentPagination.setPerPage}
+            />
           </div>
         )}
 
@@ -913,6 +940,12 @@ export default function TeacherLearningShow({
               </p>
             </div>
 
+            <TableToolbar
+              searchValue={studentSearch}
+              onSearchChange={setStudentSearch}
+              searchPlaceholder="Cari nama, NISN, atau email siswa..."
+            />
+
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
@@ -924,25 +957,43 @@ export default function TeacherLearningShow({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {students.map((student, index) => (
-                    <TableRow key={student.id}>
-                      <TableCell className="text-center font-mono text-xs text-muted-foreground">
-                        {index + 1}
-                      </TableCell>
-                      <TableCell className="font-semibold text-xs text-foreground">
-                        {student.name}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground">
-                        {student.identifier || "-"}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {student.email}
+                  {studentPagination.paginatedItems.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center py-8 text-xs text-muted-foreground">
+                        Tidak ditemukan siswa yang cocok dengan pencarian.
                       </TableCell>
                     </TableRow>
-                  ))}
+                  ) : (
+                    studentPagination.paginatedItems.map((student, index) => (
+                      <TableRow key={student.id}>
+                        <TableCell className="text-center font-mono text-xs text-muted-foreground">
+                          {studentPagination.startItem + index}
+                        </TableCell>
+                        <TableCell className="font-semibold text-xs text-foreground">
+                          {student.name}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs text-muted-foreground">
+                          {student.identifier || "-"}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {student.email}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
                 </TableBody>
               </Table>
             </div>
+            <TablePagination
+              page={studentPagination.page}
+              totalPages={studentPagination.totalPages}
+              totalItems={studentPagination.totalItems}
+              perPage={studentPagination.perPage}
+              startItem={studentPagination.startItem}
+              endItem={studentPagination.endItem}
+              onPageChange={studentPagination.setPage}
+              onPerPageChange={studentPagination.setPerPage}
+            />
           </div>
         )}
       </div>

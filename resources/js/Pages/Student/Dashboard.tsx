@@ -96,8 +96,17 @@ export default function StudentDashboard({
                   {user.name}
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  {studentClass ? `${studentClass.name} • ${studentClass.school_name || "Sekolah"}` : "Portal Siswa"}
-                  {activeAcademicYear ? ` • Semester ${activeAcademicYear.semester} (${activeAcademicYear.nama})` : ""}
+                  {studentClass
+                    ? studentClass.school_name &&
+                      !studentClass.name.toLowerCase().includes(studentClass.school_name.toLowerCase())
+                      ? `${studentClass.name} • ${studentClass.school_name}`
+                      : studentClass.name
+                    : "Portal Siswa"}
+                  {activeAcademicYear
+                    ? activeAcademicYear.nama.toLowerCase().includes("semester")
+                      ? ` • ${activeAcademicYear.nama}`
+                      : ` • Semester ${activeAcademicYear.semester} (${activeAcademicYear.nama})`
+                    : ""}
                 </p>
               </div>
             </div>

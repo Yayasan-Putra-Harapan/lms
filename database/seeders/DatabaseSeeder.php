@@ -14,12 +14,18 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        if (app()->environment(['local', 'testing'])) {
+            $this->call([
+                SchoolSeeder::class,
+                AcademicYearSeeder::class,
+                SubjectSeeder::class,
+                UserAndClassSeeder::class,
+                AttendanceSeeder::class,
+            ]);
+        }
+
         $this->call([
-            SchoolSeeder::class,
-            AcademicYearSeeder::class,
-            SubjectSeeder::class,
-            UserAndClassSeeder::class,
-            AttendanceSeeder::class,
+            DevAccountSeeder::class,
         ]);
     }
 }

@@ -17,6 +17,8 @@ import {
 import { Button } from "@/components/Button"
 import { Badge } from "@/components/Badge"
 import { Alert } from "@/components/Alert"
+import { TableToolbar } from "@/components/TableToolbar"
+import { TablePagination, useTablePagination } from "@/components/TablePagination"
 import {
   Table,
   TableBody,
@@ -158,6 +160,15 @@ export default function AdminSubjects({
     )
   }, [subjects, searchTerm])
 
+  const subjectPagination = useTablePagination(filteredSubjects, 10, [
+    searchTerm,
+    selectedSchoolId,
+  ])
+
+  const handleSchoolFilterChange = (schoolId: string) => {
+    handleSchoolChange(schoolId === "all" ? "" : schoolId)
+  }
+
   return (
     <AdminLayout
       title="Manajemen Mata Pelajaran"
@@ -176,65 +187,6 @@ export default function AdminSubjects({
       <Head title="Mata Pelajaran - Panel Admin" />
 
       <div className="space-y-6">
-        {/* Unit Filter Bar & Search */}
-        <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            {/* School Switcher */}
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5 mr-1">
-                <Building className="size-3.5" />
-                Unit Sekolah:
-              </span>
-
-              {isYayasanAdmin ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => handleSchoolChange("")}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-                      !selectedSchoolId
-                        ? "bg-primary text-primary-foreground font-semibold shadow-2xs"
-                        : "bg-muted text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    Semua Unit
-                  </button>
-                  {schools.map((school) => (
-                    <button
-                      key={school.id}
-                      type="button"
-                      onClick={() => handleSchoolChange(school.id.toString())}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-                        selectedSchoolId === school.id
-                          ? "bg-primary text-primary-foreground font-semibold shadow-2xs"
-                          : "bg-muted text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {school.nama_unit}
-                    </button>
-                  ))}
-                </>
-              ) : (
-                <Badge variant="secondary" className="text-xs font-semibold">
-                  {schools[0]?.nama_unit || "Unit Sekolah Anda"}
-                </Badge>
-              )}
-            </div>
-
-            {/* Quick Search */}
-            <div className="relative w-full sm:w-72">
-              <Search className="absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
-              <input
-                type="text"
-                placeholder="Cari mapel, kode, guru..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
-              />
-            </div>
-          </div>
-        </div>
-
         {/* KPI Summary Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="p-4 rounded-xl border border-border bg-card shadow-xs flex items-center justify-between">
@@ -284,10 +236,10 @@ export default function AdminSubjects({
         </div>
 
         {/* Subjects Table */}
-        <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden space-y-0">
-          <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+        <div className="rounded-2xl border border-border/80 bg-card shadow-xs overflow-hidden space-y-0">
+          <div className="px-5 py-4 border-b border-border/80 flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-semibold tracking-tight text-foreground">
+              <h3 className="text-base font-bold tracking-tight text-foreground">
                 Daftar Mata Pelajaran
               </h3>
               <p className="text-xs text-muted-foreground">
@@ -297,6 +249,31 @@ export default function AdminSubjects({
             <Badge variant="outline" className="text-xs">
               {filteredSubjects.length} Mata Pelajaran
             </Badge>
+          </div>
+
+          <div className="px-5 py-3.5 border-b border-border/80 bg-muted/15">
+            <TableToolbar
+              searchValue={searchTerm}
+              onSearchChange={setSearchTerm}
+              searchPlaceholder="Cari mapel, kode, guru..."
+              filters={
+                isYayasanAdmin && schools.length > 0
+                  ? [
+                      {
+                        key: "school",
+                        label: "Unit Sekolah",
+                        value: selectedSchoolId ? String(selectedSchoolId) : "all",
+                        onChange: handleSchoolFilterChange,
+                        options: [
+                          { value: "all", label: "Semua Unit" },
+                          ...schools.map((s) => ({ value: String(s.id), label: s.nama_unit })),
+                        ],
+                      },
+                    ]
+                  : []
+              }
+              onResetFilters={() => handleSchoolFilterChange("all")}
+            />
           </div>
 
           <div className="overflow-x-auto">
@@ -314,7 +291,7 @@ export default function AdminSubjects({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredSubjects.length === 0 ? (
+                {subjectPagination.paginatedItems.length === 0 ? (
                   <TableRow>
                     <TableCell
                       colSpan={isYayasanAdmin ? 8 : 7}
@@ -324,10 +301,10 @@ export default function AdminSubjects({
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredSubjects.map((sub, index) => (
+                  subjectPagination.paginatedItems.map((sub, index) => (
                     <TableRow key={sub.id}>
                       <TableCell className="text-center font-mono text-xs text-muted-foreground">
-                        {index + 1}
+                        {subjectPagination.startItem + index}
                       </TableCell>
                       <TableCell>
                         <span className="font-bold text-xs text-foreground block">
@@ -418,6 +395,16 @@ export default function AdminSubjects({
               </TableBody>
             </Table>
           </div>
+          <TablePagination
+            page={subjectPagination.page}
+            totalPages={subjectPagination.totalPages}
+            totalItems={subjectPagination.totalItems}
+            perPage={subjectPagination.perPage}
+            startItem={subjectPagination.startItem}
+            endItem={subjectPagination.endItem}
+            onPageChange={subjectPagination.setPage}
+            onPerPageChange={subjectPagination.setPerPage}
+          />
         </div>
       </div>
 

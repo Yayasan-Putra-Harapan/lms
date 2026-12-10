@@ -25,6 +25,8 @@ import { Button } from "@/components/Button"
 import { PageBanner } from "@/components/PageBanner"
 import { StatCard } from "@/components/StatCard"
 import { SectionCard } from "@/components/SectionCard"
+import { TableToolbar } from "@/components/TableToolbar"
+import { TablePagination, useTablePagination } from "@/components/TablePagination"
 import {
   Table,
   TableBody,
@@ -155,6 +157,14 @@ export default function AdminDashboard({
       )
     })
   }, [teachers, teacherRoleFilter, teacherSchoolFilter, teacherSearch])
+
+  const teacherPagination = useTablePagination(filteredTeachers, 10, [
+    teacherRoleFilter,
+    teacherSchoolFilter,
+    teacherSearch,
+  ])
+
+  const classPagination = useTablePagination(recentClasses, 8)
 
   const getInitials = (name: string) => {
     return name
@@ -493,90 +503,64 @@ export default function AdminDashboard({
             ? "Daftar guru terdaftar, status wali kelas, dan mata pelajaran yang diampu di unit sekolah"
             : "Daftar seluruh guru unit sekolah, status wali kelas, dan mata pelajaran yang diampu"
         }
-        badge={<Badge variant="secondary" className="text-xs">{teachers.length} Guru</Badge>}
+        badge={<Badge variant="secondary" className="text-xs">{filteredTeachers.length} Guru</Badge>}
         actions={
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            {isYayasanAdmin && schools.length > 0 && (
-              <select
-                aria-label="Filter Guru Unit Sekolah"
-                value={teacherSchoolFilter}
-                onChange={(e) => setTeacherSchoolFilter(e.target.value)}
-                className="text-xs rounded-lg border border-input bg-card text-foreground py-1.5 px-2.5 focus:ring-1 focus:ring-primary cursor-pointer outline-none"
-              >
-                <option value="all">Semua Sekolah</option>
-                {schools.map((s) => (
-                  <option key={s.id} value={String(s.id)}>
-                    {s.nama_unit}
-                  </option>
-                ))}
-              </select>
-            )}
-
-            <div className="inline-flex p-1 rounded-lg bg-muted/60 border border-border gap-1 text-xs">
-              <button
-                type="button"
-                onClick={() => setTeacherRoleFilter("all")}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
-                  teacherRoleFilter === "all"
-                    ? "bg-card text-foreground shadow-2xs font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                Semua ({teachers.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setTeacherRoleFilter("homeroom")}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
-                  teacherRoleFilter === "homeroom"
-                    ? "bg-card text-foreground shadow-2xs font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                Wali Kelas ({teachers.filter((t) => t.is_homeroom).length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setTeacherRoleFilter("subject")}
-                className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
-                  teacherRoleFilter === "subject"
-                    ? "bg-card text-foreground shadow-2xs font-semibold"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                Guru Mapel ({teachers.filter((t) => !t.is_homeroom).length})
-              </button>
-            </div>
-
-            <div className="relative w-full sm:w-52">
-              <Search className="absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
-              <input
-                type="text"
-                placeholder="Cari nama, NIP, mapel..."
-                value={teacherSearch}
-                onChange={(e) => setTeacherSearch(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-input bg-card text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
-              />
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <Link href="/admin/teachers?action=create">
-                <Button size="xs" className="gap-1 text-xs shrink-0 font-semibold">
-                  <Plus className="size-3" />
-                  <span>Tambah Guru</span>
-                </Button>
-              </Link>
-              <Link href="/admin/teachers">
-                <Button size="xs" variant="outline" className="gap-1 text-xs shrink-0">
-                  <span>Kelola Semua</span>
-                  <ArrowRight className="size-3" />
-                </Button>
-              </Link>
-            </div>
+          <div className="flex items-center gap-1.5">
+            <Link href="/admin/teachers?action=create">
+              <Button size="xs" className="gap-1 text-xs shrink-0 font-semibold">
+                <Plus className="size-3" />
+                <span>Tambah Guru</span>
+              </Button>
+            </Link>
+            <Link href="/admin/teachers">
+              <Button size="xs" variant="outline" className="gap-1 text-xs shrink-0">
+                <span>Kelola Semua</span>
+                <ArrowRight className="size-3" />
+              </Button>
+            </Link>
           </div>
         }
         noPadding
       >
+        <div className="px-5 py-3.5 border-b border-border/80 bg-muted/15">
+          <TableToolbar
+            searchValue={teacherSearch}
+            onSearchChange={setTeacherSearch}
+            searchPlaceholder="Cari nama, NIP, mapel, rombel..."
+            filters={[
+              ...(isYayasanAdmin && schools.length > 0
+                ? [
+                    {
+                      key: "school",
+                      label: "Unit Sekolah",
+                      value: teacherSchoolFilter,
+                      onChange: setTeacherSchoolFilter,
+                      options: [
+                        { value: "all", label: "Semua Sekolah" },
+                        ...schools.map((s) => ({ value: String(s.id), label: s.nama_unit })),
+                      ],
+                    },
+                  ]
+                : []),
+              {
+                key: "role",
+                label: "Peran Guru",
+                value: teacherRoleFilter,
+                onChange: (val) => setTeacherRoleFilter(val as "all" | "homeroom" | "subject"),
+                options: [
+                  { value: "all", label: `Semua (${teachers.length})` },
+                  { value: "homeroom", label: `Wali Kelas (${teachers.filter((t) => t.is_homeroom).length})` },
+                  { value: "subject", label: `Guru Mapel (${teachers.filter((t) => !t.is_homeroom).length})` },
+                ],
+              },
+            ]}
+            onResetFilters={() => {
+              setTeacherSchoolFilter("all")
+              setTeacherRoleFilter("all")
+            }}
+          />
+        </div>
+
         <Table>
           <TableHeader>
             <TableRow>
@@ -591,7 +575,7 @@ export default function AdminDashboard({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredTeachers.length === 0 ? (
+            {teacherPagination.paginatedItems.length === 0 ? (
               <TableRow>
                 <TableCell
                   colSpan={isYayasanAdmin ? 8 : 7}
@@ -601,10 +585,10 @@ export default function AdminDashboard({
                 </TableCell>
               </TableRow>
             ) : (
-              filteredTeachers.map((teacher, index) => (
+              teacherPagination.paginatedItems.map((teacher, index) => (
                 <TableRow key={teacher.id}>
                   <TableCell className="text-center font-mono text-xs text-muted-foreground">
-                    {index + 1}
+                    {teacherPagination.startItem + index}
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-3">
@@ -699,6 +683,16 @@ export default function AdminDashboard({
             )}
           </TableBody>
         </Table>
+        <TablePagination
+          page={teacherPagination.page}
+          totalPages={teacherPagination.totalPages}
+          totalItems={teacherPagination.totalItems}
+          perPage={teacherPagination.perPage}
+          startItem={teacherPagination.startItem}
+          endItem={teacherPagination.endItem}
+          onPageChange={teacherPagination.setPage}
+          onPerPageChange={teacherPagination.setPerPage}
+        />
       </SectionCard>
 
       {/* Secondary Grid: Unit Sekolah & Rombel Kelas */}
@@ -782,7 +776,7 @@ export default function AdminDashboard({
             }
           >
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-              {recentClasses.map((cls) => (
+              {classPagination.paginatedItems.map((cls) => (
                 <Link
                   key={cls.id}
                   href={`/admin/classes/${cls.id}`}
@@ -815,6 +809,18 @@ export default function AdminDashboard({
                 </Link>
               ))}
             </div>
+            <TablePagination
+              page={classPagination.page}
+              totalPages={classPagination.totalPages}
+              totalItems={classPagination.totalItems}
+              perPage={classPagination.perPage}
+              startItem={classPagination.startItem}
+              endItem={classPagination.endItem}
+              onPageChange={classPagination.setPage}
+              onPerPageChange={classPagination.setPerPage}
+              perPageOptions={[8, 16, 32]}
+              className="mt-4 -mx-5 -mb-5 rounded-b-2xl"
+            />
           </SectionCard>
         </div>
       </div>

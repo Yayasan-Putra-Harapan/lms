@@ -18,6 +18,7 @@ import { Alert } from "@/components/Alert"
 import { StatCard } from "@/components/StatCard"
 import { SectionCard } from "@/components/SectionCard"
 import { EmptyState } from "@/components/EmptyState"
+import { TablePagination, useTablePagination } from "@/components/TablePagination"
 import {
   Table,
   TableBody,
@@ -62,6 +63,7 @@ interface MdmSyncProps {
 export default function MdmSyncIndex({ config, entities = [], logs = [] }: MdmSyncProps) {
   const [checking, setChecking] = React.useState(false)
   const [syncingEntity, setSyncingEntity] = React.useState<string | null>(null)
+  const logPagination = useTablePagination(logs, 10)
 
   const handleCheckConnection = () => {
     setChecking(true)
@@ -278,7 +280,7 @@ export default function MdmSyncIndex({ config, entities = [], logs = [] }: MdmSy
               </TableRow>
             </TableHeader>
             <TableBody>
-              {logs.map((log) => (
+              {logPagination.paginatedItems.map((log) => (
                 <TableRow key={log.id}>
                   <TableCell className="text-xs text-muted-foreground font-mono">
                     {log.finished_at || log.started_at || "-"}
@@ -311,6 +313,18 @@ export default function MdmSyncIndex({ config, entities = [], logs = [] }: MdmSy
               ))}
             </TableBody>
           </Table>
+        )}
+        {logs.length > 0 && (
+          <TablePagination
+            page={logPagination.page}
+            totalPages={logPagination.totalPages}
+            totalItems={logPagination.totalItems}
+            perPage={logPagination.perPage}
+            startItem={logPagination.startItem}
+            endItem={logPagination.endItem}
+            onPageChange={logPagination.setPage}
+            onPerPageChange={logPagination.setPerPage}
+          />
         )}
       </SectionCard>
     </AdminLayout>

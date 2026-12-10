@@ -12,6 +12,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/Table"
+import { TableToolbar } from "@/components/TableToolbar"
+import { TablePagination, useTablePagination } from "@/components/TablePagination"
 import {
   ArrowLeft,
   Calendar,
@@ -22,7 +24,6 @@ import {
   Clock3,
   AlertCircle,
   UserCheck,
-  Search,
   Edit3,
   ExternalLink,
   Paperclip,
@@ -141,6 +142,8 @@ export default function AssignmentShow({ assignment, stats, submissions, topics 
 
     return true
   })
+
+  const submissionPagination = useTablePagination(filteredSubmissions, 10, [search, statusFilter])
 
   const formatDate = (dateStr: string | null) => {
     if (!dateStr) return "-"
@@ -317,69 +320,43 @@ export default function AssignmentShow({ assignment, stats, submissions, topics 
 
         {/* Submissions Table & Filter Controls */}
         <div className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
-          <div className="p-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h2 className="text-base font-bold text-foreground">
-                Daftar Pengumpulan Tugas Siswa
-              </h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Periksa lembar jawaban, berikan umpan balik, dan masukkan nilai siswa.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-56">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                <input
-                  type="text"
-                  placeholder="Cari nama atau NIS..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-muted/40 border border-border rounded-lg focus:outline-hidden focus:ring-1 focus:ring-primary"
-                />
-              </div>
-              <div className="flex items-center gap-1 bg-muted/50 p-1 rounded-lg">
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter("all")}
-                  className={`text-xs px-2.5 py-1 rounded-md transition-colors ${
-                    statusFilter === "all" ? "bg-card text-foreground font-semibold shadow-2xs" : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  Semua ({submissions.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter("submitted")}
-                  className={`text-xs px-2.5 py-1 rounded-md transition-colors flex items-center gap-1.5 ${
-                    statusFilter === "submitted" ? "bg-card text-amber-700 font-semibold shadow-2xs" : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                  Perlu Dinilai ({submissions.filter(s => s.status === 'submitted').length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter("graded")}
-                  className={`text-xs px-2.5 py-1 rounded-md transition-colors flex items-center gap-1.5 ${
-                    statusFilter === "graded" ? "bg-card text-emerald-700 font-semibold shadow-2xs" : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  Sudah Dinilai ({submissions.filter(s => s.status === 'graded').length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter("not_submitted")}
-                  className={`text-xs px-2.5 py-1 rounded-md transition-colors flex items-center gap-1.5 ${
-                    statusFilter === "not_submitted" ? "bg-card text-slate-700 font-semibold shadow-2xs" : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                  Belum Mengumpulkan ({submissions.filter(s => s.status === 'not_submitted').length})
-                </button>
-              </div>
-            </div>
+          <div className="px-4 py-3.5 border-b border-border">
+            <h2 className="text-base font-bold text-foreground">
+              Daftar Pengumpulan Tugas Siswa
+            </h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Periksa lembar jawaban, berikan umpan balik, dan masukkan nilai siswa.
+            </p>
           </div>
+          <TableToolbar
+            searchValue={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="Cari nama atau NIS..."
+            filters={[
+              {
+                key: "status",
+                label: "Status Pengumpulan",
+                value: statusFilter,
+                onChange: (val) => setStatusFilter(val as typeof statusFilter),
+                options: [
+                  { value: "all", label: `Semua (${submissions.length})` },
+                  {
+                    value: "submitted",
+                    label: `Perlu Dinilai (${submissions.filter((s) => s.status === "submitted").length})`,
+                  },
+                  {
+                    value: "graded",
+                    label: `Sudah Dinilai (${submissions.filter((s) => s.status === "graded").length})`,
+                  },
+                  {
+                    value: "not_submitted",
+                    label: `Belum Mengumpulkan (${submissions.filter((s) => s.status === "not_submitted").length})`,
+                  },
+                ],
+              },
+            ]}
+            onResetFilters={() => setStatusFilter("all")}
+          />
 
           <div className="overflow-x-auto">
             <Table>
@@ -395,11 +372,11 @@ export default function AssignmentShow({ assignment, stats, submissions, topics 
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredSubmissions.length > 0 ? (
-                  filteredSubmissions.map((sub, idx) => (
+                {submissionPagination.paginatedItems.length > 0 ? (
+                  submissionPagination.paginatedItems.map((sub, idx) => (
                     <TableRow key={sub.student_id}>
                       <TableCell className="text-center text-muted-foreground font-medium">
-                        {idx + 1}
+                        {submissionPagination.startItem + idx}
                       </TableCell>
                       <TableCell>
                         <p className="font-semibold text-foreground">{sub.student_name}</p>
@@ -496,6 +473,16 @@ export default function AssignmentShow({ assignment, stats, submissions, topics 
               </TableBody>
             </Table>
           </div>
+          <TablePagination
+            page={submissionPagination.page}
+            totalPages={submissionPagination.totalPages}
+            totalItems={submissionPagination.totalItems}
+            perPage={submissionPagination.perPage}
+            startItem={submissionPagination.startItem}
+            endItem={submissionPagination.endItem}
+            onPageChange={submissionPagination.setPage}
+            onPerPageChange={submissionPagination.setPerPage}
+          />
         </div>
       </div>
 

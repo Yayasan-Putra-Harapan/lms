@@ -5,10 +5,11 @@ import { Button } from "@/components/Button"
 import { Badge } from "@/components/Badge"
 import { Modal } from "@/components/Modal"
 import { ConfirmModal } from "@/components/ConfirmModal"
+import { TableToolbar } from "@/components/TableToolbar"
+import { TablePagination, useTablePagination } from "@/components/TablePagination"
 import {
   Library,
   Plus,
-  Search,
   Edit2,
   Trash2,
   ArrowRight,
@@ -43,6 +44,8 @@ interface Props {
 
 export default function QuestionBankIndex({ banks = [], subjects = [], levels = [] }: Props) {
   const [search, setSearch] = React.useState("")
+  const [subjectFilter, setSubjectFilter] = React.useState("all")
+  const [levelFilter, setLevelFilter] = React.useState("all")
   const [modalOpen, setModalOpen] = React.useState(false)
   const [editingBank, setEditingBank] = React.useState<BankItem | null>(null)
   const [confirmDelete, setConfirmDelete] = React.useState<{ open: boolean; bank: BankItem | null; loading: boolean }>({
@@ -108,6 +111,8 @@ export default function QuestionBankIndex({ banks = [], subjects = [], levels = 
   }
 
   const filteredBanks = banks.filter((b) => {
+    if (subjectFilter !== "all" && String(b.subject_id) !== subjectFilter) return false
+    if (levelFilter !== "all" && b.level !== levelFilter) return false
     const q = search.toLowerCase()
     return (
       b.title.toLowerCase().includes(q) ||
@@ -115,6 +120,8 @@ export default function QuestionBankIndex({ banks = [], subjects = [], levels = 
       b.level.toLowerCase().includes(q)
     )
   })
+
+  const bankPagination = useTablePagination(filteredBanks, 10, [search, subjectFilter, levelFilter])
 
   return (
     <TeacherLayout
@@ -130,17 +137,46 @@ export default function QuestionBankIndex({ banks = [], subjects = [], levels = 
       <Head title="Bank Soal Induk" />
 
       <div className="space-y-5">
-        {/* Search bar */}
-        <div className="relative max-w-sm">
-          <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="text"
-            placeholder="Cari judul bank soal atau mapel..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-input bg-card focus:outline-hidden focus:ring-1 focus:ring-primary"
-          />
-        </div>
+        <TableToolbar
+          align="right"
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Cari judul bank soal atau mapel..."
+          filters={[
+            ...(subjects.length > 0
+              ? [
+                  {
+                    key: "subject",
+                    label: "Mata Pelajaran",
+                    value: subjectFilter,
+                    onChange: setSubjectFilter,
+                    options: [
+                      { value: "all", label: "Semua Mapel" },
+                      ...subjects.map((s) => ({ value: String(s.id), label: s.name })),
+                    ],
+                  },
+                ]
+              : []),
+            ...(levels.length > 0
+              ? [
+                  {
+                    key: "level",
+                    label: "Tingkat",
+                    value: levelFilter,
+                    onChange: setLevelFilter,
+                    options: [
+                      { value: "all", label: "Semua Tingkat" },
+                      ...levels.map((lvl) => ({ value: lvl, label: `Tingkat ${lvl}` })),
+                    ],
+                  },
+                ]
+              : []),
+          ]}
+          onResetFilters={() => {
+            setSubjectFilter("all")
+            setLevelFilter("all")
+          }}
+        />
 
         {/* Question Bank Cards */}
         {filteredBanks.length === 0 ? (
@@ -156,8 +192,9 @@ export default function QuestionBankIndex({ banks = [], subjects = [], levels = 
             </Button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredBanks.map((bank) => (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {bankPagination.paginatedItems.map((bank) => (
               <div
                 key={bank.id}
                 className="rounded-xl border border-border bg-card p-4 shadow-2xs hover:border-primary/40 transition-all flex flex-col justify-between gap-4 group"
@@ -223,6 +260,20 @@ export default function QuestionBankIndex({ banks = [], subjects = [], levels = 
                 </div>
               </div>
             ))}
+            </div>
+            <div className="rounded-xl border border-border bg-card overflow-hidden">
+              <TablePagination
+                page={bankPagination.page}
+                totalPages={bankPagination.totalPages}
+                totalItems={bankPagination.totalItems}
+                perPage={bankPagination.perPage}
+                startItem={bankPagination.startItem}
+                endItem={bankPagination.endItem}
+                onPageChange={bankPagination.setPage}
+                onPerPageChange={bankPagination.setPerPage}
+                perPageOptions={[10, 20, 40]}
+              />
+            </div>
           </div>
         )}
       </div>

@@ -13,6 +13,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/Table"
+import { TableToolbar } from "@/components/TableToolbar"
+import { TablePagination, useTablePagination } from "@/components/TablePagination"
 import {
   ArrowLeft,
   Plus,
@@ -104,6 +106,27 @@ export default function TeacherExamShow({
   topics = [],
 }: Props) {
   const [activeTab, setActiveTab] = React.useState<"questions" | "results" | "settings">("questions")
+  const [resultSearch, setResultSearch] = React.useState("")
+  const [resultStatusFilter, setResultStatusFilter] = React.useState("all")
+
+  const questionPagination = useTablePagination(examQuestions, 10)
+
+  const filteredResults = React.useMemo(() => {
+    const q = resultSearch.trim().toLowerCase()
+    return studentResults.filter((res) => {
+      if (resultStatusFilter !== "all" && res.status !== resultStatusFilter) return false
+      if (!q) return true
+      return (
+        res.student_name.toLowerCase().includes(q) ||
+        res.student_nis.toLowerCase().includes(q)
+      )
+    })
+  }, [studentResults, resultSearch, resultStatusFilter])
+
+  const resultPagination = useTablePagination(filteredResults, 10, [
+    resultSearch,
+    resultStatusFilter,
+  ])
 
   // Manual Picker Modal
   const [pickerOpen, setPickerOpen] = React.useState(false)
@@ -307,36 +330,48 @@ export default function TeacherExamShow({
                 </div>
               </div>
             ) : (
-              <div className="rounded-xl border border-border bg-card divide-y divide-border/60">
-                {examQuestions.map((eq, idx) => (
-                  <div key={eq.id} className="p-4 flex items-start justify-between gap-3">
-                    <div className="space-y-1.5 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono font-semibold text-muted-foreground">
-                          #{idx + 1}
-                        </span>
-                        <Badge variant="outline" className="text-[10px]">
-                          {typeLabels[eq.type] || eq.type}
-                        </Badge>
-                        <Badge variant="secondary" className="text-[10px]">
-                          Bobot: {eq.weight}
-                        </Badge>
+              <div className="rounded-xl border border-border bg-card overflow-hidden">
+                <div className="divide-y divide-border/60">
+                  {questionPagination.paginatedItems.map((eq, idx) => (
+                    <div key={eq.id} className="p-4 flex items-start justify-between gap-3">
+                      <div className="space-y-1.5 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-mono font-semibold text-muted-foreground">
+                            #{questionPagination.startItem + idx}
+                          </span>
+                          <Badge variant="outline" className="text-[10px]">
+                            {typeLabels[eq.type] || eq.type}
+                          </Badge>
+                          <Badge variant="secondary" className="text-[10px]">
+                            Bobot: {eq.weight}
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-foreground whitespace-pre-line leading-relaxed">
+                          {eq.question_text}
+                        </p>
                       </div>
-                      <p className="text-xs text-foreground whitespace-pre-line leading-relaxed">
-                        {eq.question_text}
-                      </p>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => handleDetachQuestion(eq.id)}
+                        className="size-7 p-0 text-muted-foreground hover:text-destructive shrink-0"
+                        title="Keluarkan dari ujian"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
                     </div>
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      onClick={() => handleDetachQuestion(eq.id)}
-                      className="size-7 p-0 text-muted-foreground hover:text-destructive shrink-0"
-                      title="Keluarkan dari ujian"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </Button>
-                  </div>
-                ))}
+                  ))}
+                </div>
+                <TablePagination
+                  page={questionPagination.page}
+                  totalPages={questionPagination.totalPages}
+                  totalItems={questionPagination.totalItems}
+                  perPage={questionPagination.perPage}
+                  startItem={questionPagination.startItem}
+                  endItem={questionPagination.endItem}
+                  onPageChange={questionPagination.setPage}
+                  onPerPageChange={questionPagination.setPerPage}
+                />
               </div>
             )}
           </div>
@@ -345,6 +380,27 @@ export default function TeacherExamShow({
         {/* Tab 2: Hasil Siswa */}
         {activeTab === "results" && (
           <div className="rounded-xl border border-border bg-card overflow-hidden">
+            <TableToolbar
+              searchValue={resultSearch}
+              onSearchChange={setResultSearch}
+              searchPlaceholder="Cari nama atau NISN siswa..."
+              filters={[
+                {
+                  key: "status",
+                  label: "Status Pengerjaan",
+                  value: resultStatusFilter,
+                  onChange: setResultStatusFilter,
+                  options: [
+                    { value: "all", label: "Semua Status" },
+                    { value: "graded", label: "Selesai Dinilai" },
+                    { value: "needs_essay_grading", label: "Menunggu Koreksi Esai" },
+                    { value: "in_progress", label: "Sedang Mengerjakan" },
+                    { value: "not_started", label: "Belum Mengerjakan" },
+                  ],
+                },
+              ]}
+              onResetFilters={() => setResultStatusFilter("all")}
+            />
             <Table>
               <TableHeader>
                 <TableRow>
@@ -357,10 +413,17 @@ export default function TeacherExamShow({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {studentResults.map((res, idx) => (
+                {resultPagination.paginatedItems.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center py-8 text-xs text-muted-foreground">
+                      Tidak ada peserta ujian yang cocok dengan pencarian atau filter.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  resultPagination.paginatedItems.map((res, idx) => (
                   <TableRow key={res.student_id}>
                     <TableCell className="text-center text-xs text-muted-foreground font-mono">
-                      {idx + 1}
+                      {resultPagination.startItem + idx}
                     </TableCell>
                     <TableCell>
                       <div className="text-xs font-semibold text-foreground">{res.student_name}</div>
@@ -421,9 +484,20 @@ export default function TeacherExamShow({
                       )}
                     </TableCell>
                   </TableRow>
-                ))}
+                  ))
+                )}
               </TableBody>
             </Table>
+            <TablePagination
+              page={resultPagination.page}
+              totalPages={resultPagination.totalPages}
+              totalItems={resultPagination.totalItems}
+              perPage={resultPagination.perPage}
+              startItem={resultPagination.startItem}
+              endItem={resultPagination.endItem}
+              onPageChange={resultPagination.setPage}
+              onPerPageChange={resultPagination.setPerPage}
+            />
           </div>
         )}
 

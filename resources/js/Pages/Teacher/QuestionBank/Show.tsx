@@ -5,6 +5,8 @@ import { Button } from "@/components/Button"
 import { Badge } from "@/components/Badge"
 import { Modal } from "@/components/Modal"
 import { ConfirmModal } from "@/components/ConfirmModal"
+import { TableToolbar } from "@/components/TableToolbar"
+import { TablePagination, useTablePagination } from "@/components/TablePagination"
 import {
   ArrowLeft,
   Plus,
@@ -14,7 +16,6 @@ import {
   Trash2,
   CheckCircle2,
   FileQuestion,
-  Search,
   Eye,
 } from "lucide-react"
 
@@ -69,6 +70,7 @@ const difficultyLabels: Record<QuestionItem["difficulty"], { label: string; clas
 export default function QuestionBankShow({ bank, questions = [] }: Props) {
   const [search, setSearch] = React.useState("")
   const [typeFilter, setTypeFilter] = React.useState<string>("all")
+  const [difficultyFilter, setDifficultyFilter] = React.useState<string>("all")
 
   // Question Modal State
   const [questionModalOpen, setQuestionModalOpen] = React.useState(false)
@@ -240,9 +242,16 @@ export default function QuestionBankShow({ bank, questions = [] }: Props) {
 
   const filteredQuestions = questions.filter((q) => {
     if (typeFilter !== "all" && q.type !== typeFilter) return false
+    if (difficultyFilter !== "all" && q.difficulty !== difficultyFilter) return false
     if (search.trim() && !q.question_text.toLowerCase().includes(search.toLowerCase())) return false
     return true
   })
+
+  const questionPagination = useTablePagination(filteredQuestions, 10, [
+    search,
+    typeFilter,
+    difficultyFilter,
+  ])
 
   return (
     <TeacherLayout
@@ -279,29 +288,43 @@ export default function QuestionBankShow({ bank, questions = [] }: Props) {
         </div>
 
         {/* Filter & Search Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder="Cari teks pertanyaan..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-input bg-card"
-            />
-          </div>
-          <select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-            className="h-9 text-xs rounded-lg border border-input bg-card px-3 text-foreground"
-          >
-            <option value="all">Semua Tipe Soal ({questions.length})</option>
-            <option value="multiple_choice">Pilihan Ganda</option>
-            <option value="true_false">Benar / Salah</option>
-            <option value="short_answer">Isian Singkat</option>
-            <option value="essay">Esai / Uraian</option>
-          </select>
-        </div>
+        <TableToolbar
+          align="right"
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Cari teks pertanyaan..."
+          filters={[
+            {
+              key: "type",
+              label: "Tipe Soal",
+              value: typeFilter,
+              onChange: setTypeFilter,
+              options: [
+                { value: "all", label: `Semua Tipe (${questions.length})` },
+                { value: "multiple_choice", label: "Pilihan Ganda" },
+                { value: "true_false", label: "Benar / Salah" },
+                { value: "short_answer", label: "Isian Singkat" },
+                { value: "essay", label: "Esai / Uraian" },
+              ],
+            },
+            {
+              key: "difficulty",
+              label: "Kesulitan",
+              value: difficultyFilter,
+              onChange: setDifficultyFilter,
+              options: [
+                { value: "all", label: "Semua Tingkat" },
+                { value: "easy", label: "Mudah" },
+                { value: "medium", label: "Sedang" },
+                { value: "hard", label: "Sulit" },
+              ],
+            },
+          ]}
+          onResetFilters={() => {
+            setTypeFilter("all")
+            setDifficultyFilter("all")
+          }}
+        />
 
         {/* Question List */}
         {filteredQuestions.length === 0 ? (
@@ -324,7 +347,7 @@ export default function QuestionBankShow({ bank, questions = [] }: Props) {
           </div>
         ) : (
           <div className="space-y-3">
-            {filteredQuestions.map((q, index) => (
+            {questionPagination.paginatedItems.map((q, index) => (
               <div
                 key={q.id}
                 className="rounded-xl border border-border bg-card p-4 shadow-2xs space-y-3 group"
@@ -332,7 +355,7 @@ export default function QuestionBankShow({ bank, questions = [] }: Props) {
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-xs font-mono font-semibold text-muted-foreground">
-                      #{index + 1}
+                      #{questionPagination.startItem + index}
                     </span>
                     <Badge variant="outline" className="text-[10px]">
                       {typeLabels[q.type]}
@@ -427,6 +450,18 @@ export default function QuestionBankShow({ bank, questions = [] }: Props) {
                 )}
               </div>
             ))}
+            <div className="rounded-xl border border-border bg-card overflow-hidden">
+              <TablePagination
+                page={questionPagination.page}
+                totalPages={questionPagination.totalPages}
+                totalItems={questionPagination.totalItems}
+                perPage={questionPagination.perPage}
+                startItem={questionPagination.startItem}
+                endItem={questionPagination.endItem}
+                onPageChange={questionPagination.setPage}
+                onPerPageChange={questionPagination.setPerPage}
+              />
+            </div>
           </div>
         )}
       </div>

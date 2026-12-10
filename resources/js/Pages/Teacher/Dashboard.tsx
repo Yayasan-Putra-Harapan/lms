@@ -65,7 +65,9 @@ export default function TeacherDashboard({
           <Badge variant="outline" className="gap-1.5 py-1.5 px-3 rounded-lg">
             <Calendar className="size-3.5 text-primary" />
             <span>
-              Semester {activeAcademicYear.semester} ({activeAcademicYear.nama})
+              {activeAcademicYear.nama.toLowerCase().includes("semester")
+                ? activeAcademicYear.nama
+                : `Semester ${activeAcademicYear.semester} (${activeAcademicYear.nama})`}
             </span>
           </Badge>
         )

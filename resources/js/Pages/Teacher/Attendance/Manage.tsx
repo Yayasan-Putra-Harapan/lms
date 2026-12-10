@@ -22,6 +22,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/Table"
+import { TableToolbar } from "@/components/TableToolbar"
+import { TablePagination, useTablePagination } from "@/components/TablePagination"
 import { PageProps } from "@/types"
 
 interface StudentItem {
@@ -110,6 +112,24 @@ export default function TeacherAttendanceManage({
   const sickCount = data.records.filter((r) => r.status === "sick").length
   const permitCount = data.records.filter((r) => r.status === "permit").length
   const absentCount = data.records.filter((r) => r.status === "absent").length
+
+  const [search, setSearch] = React.useState("")
+  const [statusFilter, setStatusFilter] = React.useState("all")
+
+  const filteredRecords = React.useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return data.records.filter((record) => {
+      if (statusFilter !== "all" && record.status !== statusFilter) return false
+      if (!q) return true
+      const studentInfo = students.find((s) => s.student_id === record.student_id)
+      return (
+        (studentInfo?.name || "").toLowerCase().includes(q) ||
+        (studentInfo?.nisn || "").toLowerCase().includes(q)
+      )
+    })
+  }, [data.records, students, search, statusFilter])
+
+  const recordPagination = useTablePagination(filteredRecords, 15, [search, statusFilter])
 
   return (
     <TeacherLayout
@@ -206,6 +226,28 @@ export default function TeacherAttendanceManage({
             </Button>
           </div>
 
+          <TableToolbar
+            searchValue={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="Cari nama atau NISN siswa..."
+            filters={[
+              {
+                key: "status",
+                label: "Status Kehadiran",
+                value: statusFilter,
+                onChange: setStatusFilter,
+                options: [
+                  { value: "all", label: "Semua Status" },
+                  { value: "present", label: "Hadir" },
+                  { value: "sick", label: "Sakit" },
+                  { value: "permit", label: "Izin" },
+                  { value: "absent", label: "Alpa" },
+                ],
+              },
+            ]}
+            onResetFilters={() => setStatusFilter("all")}
+          />
+
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -217,12 +259,19 @@ export default function TeacherAttendanceManage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.records.map((record, index) => {
+                {recordPagination.paginatedItems.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="text-center py-8 text-xs text-muted-foreground">
+                      Tidak ditemukan siswa yang sesuai dengan pencarian atau filter.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  recordPagination.paginatedItems.map((record, index) => {
                   const studentInfo = students.find((s) => s.student_id === record.student_id)
                   return (
                     <TableRow key={record.student_id}>
                       <TableCell className="text-center font-mono text-xs text-muted-foreground">
-                        {index + 1}
+                        {recordPagination.startItem + index}
                       </TableCell>
                       <TableCell>
                         <span className="font-semibold text-xs text-foreground block">
@@ -291,10 +340,22 @@ export default function TeacherAttendanceManage({
                       </TableCell>
                     </TableRow>
                   )
-                })}
+                })
+                )}
               </TableBody>
             </Table>
           </div>
+          <TablePagination
+            page={recordPagination.page}
+            totalPages={recordPagination.totalPages}
+            totalItems={recordPagination.totalItems}
+            perPage={recordPagination.perPage}
+            startItem={recordPagination.startItem}
+            endItem={recordPagination.endItem}
+            onPageChange={recordPagination.setPage}
+            onPerPageChange={recordPagination.setPerPage}
+            perPageOptions={[15, 30, 50]}
+          />
 
           {/* Bottom Actions & Notes */}
           <div className="p-5 border-t border-border bg-muted/10 space-y-4">

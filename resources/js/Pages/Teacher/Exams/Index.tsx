@@ -4,6 +4,8 @@ import { TeacherLayout } from "@/Layouts/TeacherLayout"
 import { Button } from "@/components/Button"
 import { Badge } from "@/components/Badge"
 import { Modal } from "@/components/Modal"
+import { TableToolbar } from "@/components/TableToolbar"
+import { TablePagination, useTablePagination } from "@/components/TablePagination"
 import {
   Plus,
   Calendar,
@@ -66,18 +68,29 @@ const statusBadges: Record<ExamItem["status"], { label: string; className: strin
 export default function TeacherExamsIndex({ exams = [], courses = [] }: Props) {
   const [modalOpen, setModalOpen] = React.useState(false)
   const [searchQuery, setSearchQuery] = React.useState("")
+  const [categoryFilter, setCategoryFilter] = React.useState("all")
+  const [statusFilter, setStatusFilter] = React.useState("all")
 
   const filteredExams = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
-    if (!q) return exams
-    return exams.filter(
-      (exam) =>
+    return exams.filter((exam) => {
+      if (categoryFilter !== "all" && exam.category !== categoryFilter) return false
+      if (statusFilter !== "all" && exam.status !== statusFilter) return false
+      if (!q) return true
+      return (
         exam.title.toLowerCase().includes(q) ||
         exam.subject_name.toLowerCase().includes(q) ||
         exam.class_name.toLowerCase().includes(q) ||
         categoryLabels[exam.category].toLowerCase().includes(q)
-    )
-  }, [exams, searchQuery])
+      )
+    })
+  }, [exams, searchQuery, categoryFilter, statusFilter])
+
+  const examPagination = useTablePagination(filteredExams, 10, [
+    searchQuery,
+    categoryFilter,
+    statusFilter,
+  ])
 
   const defaultStart = new Date()
   defaultStart.setMinutes(0, 0, 0)
@@ -125,16 +138,43 @@ export default function TeacherExamsIndex({ exams = [], courses = [] }: Props) {
 
       <div className="space-y-4">
         {exams.length > 0 && (
-          <div className="relative max-w-sm">
-            <Search className="size-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari judul ujian, mata pelajaran, atau kelas..."
-              className="w-full text-xs pl-9 pr-3 py-2 rounded-lg border border-border bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
-            />
-          </div>
+          <TableToolbar
+            align="right"
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Cari judul ujian, mata pelajaran, atau kelas..."
+            filters={[
+              {
+                key: "category",
+                label: "Kategori Ujian",
+                value: categoryFilter,
+                onChange: setCategoryFilter,
+                options: [
+                  { value: "all", label: "Semua Kategori" },
+                  { value: "quiz", label: "Kuis" },
+                  { value: "uts", label: "UTS" },
+                  { value: "uas", label: "UAS" },
+                  { value: "practice", label: "Latihan" },
+                ],
+              },
+              {
+                key: "status",
+                label: "Status Publikasi",
+                value: statusFilter,
+                onChange: setStatusFilter,
+                options: [
+                  { value: "all", label: "Semua Status" },
+                  { value: "draft", label: "Draf" },
+                  { value: "published", label: "Dipublikasikan" },
+                  { value: "closed", label: "Ditutup" },
+                ],
+              },
+            ]}
+            onResetFilters={() => {
+              setCategoryFilter("all")
+              setStatusFilter("all")
+            }}
+          />
         )}
 
         {exams.length === 0 ? (
@@ -158,8 +198,9 @@ export default function TeacherExamsIndex({ exams = [], courses = [] }: Props) {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredExams.map((exam) => (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {examPagination.paginatedItems.map((exam) => (
               <div
                 key={exam.id}
                 className="rounded-xl border border-border bg-card p-4 shadow-2xs flex flex-col justify-between gap-4 hover:border-primary/40 transition-all"
@@ -224,6 +265,20 @@ export default function TeacherExamsIndex({ exams = [], courses = [] }: Props) {
                 </div>
               </div>
             ))}
+            </div>
+            <div className="rounded-xl border border-border bg-card overflow-hidden">
+              <TablePagination
+                page={examPagination.page}
+                totalPages={examPagination.totalPages}
+                totalItems={examPagination.totalItems}
+                perPage={examPagination.perPage}
+                startItem={examPagination.startItem}
+                endItem={examPagination.endItem}
+                onPageChange={examPagination.setPage}
+                onPerPageChange={examPagination.setPerPage}
+                perPageOptions={[10, 20, 40]}
+              />
+            </div>
           </div>
         )}
       </div>

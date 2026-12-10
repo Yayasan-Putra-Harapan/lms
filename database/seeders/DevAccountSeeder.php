@@ -11,15 +11,19 @@ use Illuminate\Support\Facades\Hash;
 class DevAccountSeeder extends Seeder
 {
     /**
-     * Seed local development accounts without colliding with MDM-synced records.
+     * Seed special development/testing accounts (Admin Yayasan, Admin SMP, Guru SMP, Siswa SMP)
+     * without colliding with MDM-synced records (mdm_id = null).
      */
     public function run(): void
     {
         $smp = School::where('kode_unit', 'SMP')
+            ->orWhere('kode_unit', 'like', 'SMP%')
             ->orWhere('jenjang', 'SMP')
+            ->orWhere('nama_unit', 'like', '%SMP%')
+            ->orderBy('id')
             ->first();
 
-        $defaultPassword = Hash::make('password');
+        $defaultPassword = Hash::make((string) env('DEV_ACCOUNT_PASSWORD', 'password'));
 
         $accounts = [
             [
@@ -65,6 +69,11 @@ class DevAccountSeeder extends Seeder
                     'is_aktif' => true,
                 ]
             );
+        }
+
+        if ($this->command) {
+            $smpInfo = $smp ? "{$smp->nama_unit} (ID: {$smp->id})" : 'belum tersedia (jalankan ulang seeder ini setelah MDM Sync untuk mengaitkan school_id SMP)';
+            $this->command->info("Dev accounts seeded. Unit SMP: {$smpInfo}");
         }
     }
 }

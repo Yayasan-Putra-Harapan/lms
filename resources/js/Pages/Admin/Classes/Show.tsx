@@ -11,7 +11,6 @@ import {
   Trash2,
   Calendar,
   Building,
-  Search,
   CheckCircle2,
   Save,
   AlertCircle,
@@ -29,6 +28,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/Table"
+import { TableToolbar } from "@/components/TableToolbar"
+import { TablePagination, useTablePagination } from "@/components/TablePagination"
 import {
   Dialog,
   DialogContent,
@@ -226,6 +227,9 @@ export default function AdminClassShow({
     )
   }, [students, studentSearch])
 
+  const studentPagination = useTablePagination(filteredStudents, 10, [studentSearch])
+  const subjectPagination = useTablePagination(teachingSubjects, 10)
+
   return (
     <AdminLayout
       title={`Detail Rombel: ${classData.name}`}
@@ -312,27 +316,21 @@ export default function AdminClassShow({
         {/* TAB 1: DAFTAR PESERTA DIDIK */}
         {activeTab === "students" && (
           <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden space-y-0">
-            <div className="p-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="relative w-full sm:w-72">
-                <Search className="size-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                <input
-                  type="text"
-                  placeholder="Cari nama, NISN, atau email siswa..."
-                  value={studentSearch}
-                  onChange={(e) => setStudentSearch(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
-                />
-              </div>
-
-              <Button
-                size="xs"
-                onClick={() => setIsAddStudentOpen(true)}
-                leftIcon={<Plus className="size-3.5" />}
-                className="font-medium text-xs self-end sm:self-auto"
-              >
-                Tambah Siswa ke Rombel
-              </Button>
-            </div>
+            <TableToolbar
+              searchValue={studentSearch}
+              onSearchChange={setStudentSearch}
+              searchPlaceholder="Cari nama, NISN, atau email siswa..."
+              rightActions={
+                <Button
+                  size="xs"
+                  onClick={() => setIsAddStudentOpen(true)}
+                  leftIcon={<Plus className="size-3.5" />}
+                  className="font-medium text-xs"
+                >
+                  Tambah Siswa ke Rombel
+                </Button>
+              }
+            />
 
             <div className="overflow-x-auto">
               <Table>
@@ -346,7 +344,7 @@ export default function AdminClassShow({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredStudents.length === 0 ? (
+                  {studentPagination.paginatedItems.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={5} className="text-center py-8 text-xs text-muted-foreground">
                         {studentSearch
@@ -355,7 +353,7 @@ export default function AdminClassShow({
                       </TableCell>
                     </TableRow>
                   ) : (
-                    filteredStudents.map((s) => (
+                    studentPagination.paginatedItems.map((s) => (
                       <TableRow key={s.id}>
                         <TableCell className="text-center font-mono text-xs text-muted-foreground">
                           {s.no}
@@ -386,6 +384,16 @@ export default function AdminClassShow({
                 </TableBody>
               </Table>
             </div>
+            <TablePagination
+              page={studentPagination.page}
+              totalPages={studentPagination.totalPages}
+              totalItems={studentPagination.totalItems}
+              perPage={studentPagination.perPage}
+              startItem={studentPagination.startItem}
+              endItem={studentPagination.endItem}
+              onPageChange={studentPagination.setPage}
+              onPerPageChange={studentPagination.setPerPage}
+            />
           </div>
         )}
 
@@ -432,17 +440,17 @@ export default function AdminClassShow({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {teachingSubjects.length === 0 ? (
+                  {subjectPagination.paginatedItems.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={6} className="text-center py-8 text-xs text-muted-foreground">
                         Belum ada mata pelajaran dan guru yang ditugaskan untuk kelas ini. Klik tombol "Tetapkan Mapel & Pengampu" untuk menambahkan.
                       </TableCell>
                     </TableRow>
                   ) : (
-                    teachingSubjects.map((ts, idx) => (
+                    subjectPagination.paginatedItems.map((ts, idx) => (
                       <TableRow key={ts.id}>
                         <TableCell className="text-center font-mono text-xs text-muted-foreground">
-                          {idx + 1}
+                          {subjectPagination.startItem + idx}
                         </TableCell>
                         <TableCell className="font-semibold text-xs text-foreground">
                           {ts.subject_name}
@@ -490,6 +498,16 @@ export default function AdminClassShow({
                 </TableBody>
               </Table>
             </div>
+            <TablePagination
+              page={subjectPagination.page}
+              totalPages={subjectPagination.totalPages}
+              totalItems={subjectPagination.totalItems}
+              perPage={subjectPagination.perPage}
+              startItem={subjectPagination.startItem}
+              endItem={subjectPagination.endItem}
+              onPageChange={subjectPagination.setPage}
+              onPerPageChange={subjectPagination.setPerPage}
+            />
           </div>
         )}
       </div>

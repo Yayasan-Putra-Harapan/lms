@@ -22,6 +22,8 @@ import {
 import { Button } from "@/components/Button"
 import { Badge } from "@/components/Badge"
 import { Alert } from "@/components/Alert"
+import { TableToolbar } from "@/components/TableToolbar"
+import { TablePagination, useTablePagination } from "@/components/TablePagination"
 import {
   Table,
   TableBody,
@@ -295,6 +297,20 @@ export default function AdminTeachers({
     })
   }, [teachers, roleFilter, searchTerm])
 
+  const teacherPagination = useTablePagination(filteredTeachers, 10, [
+    roleFilter,
+    searchTerm,
+    selectedSchoolId,
+  ])
+
+  const handleSchoolFilterChange = (schoolId: string) => {
+    router.get(
+      "/admin/teachers",
+      schoolId && schoolId !== "all" ? { school_id: schoolId } : {},
+      { preserveState: true, preserveScroll: true }
+    )
+  }
+
   const getInitials = (name: string) => {
     return name
       .split(" ")
@@ -332,65 +348,6 @@ export default function AdminTeachers({
       <Head title="Manajemen Guru - Panel Admin" />
 
       <div className="space-y-6">
-        {/* Unit Filter Bar & Stats Banner */}
-        <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            {/* School Switcher */}
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5 mr-1">
-                <Building className="size-3.5" />
-                Unit Sekolah:
-              </span>
-
-              {isYayasanAdmin ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => handleSchoolChange("")}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-                      !selectedSchoolId
-                        ? "bg-primary text-primary-foreground font-semibold shadow-2xs"
-                        : "bg-muted text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    Semua Unit
-                  </button>
-                  {schools.map((school) => (
-                    <button
-                      key={school.id}
-                      type="button"
-                      onClick={() => handleSchoolChange(school.id.toString())}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-                        selectedSchoolId === school.id
-                          ? "bg-primary text-primary-foreground font-semibold shadow-2xs"
-                          : "bg-muted text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {school.nama_unit}
-                    </button>
-                  ))}
-                </>
-              ) : (
-                <Badge variant="secondary" className="text-xs font-semibold">
-                  {schools[0]?.nama_unit || "Unit Sekolah Anda"}
-                </Badge>
-              )}
-            </div>
-
-            {/* Quick Search */}
-            <div className="relative w-full sm:w-72">
-              <Search className="absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
-              <input
-                type="text"
-                placeholder="Cari guru, NIP, mapel, kelas..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
-              />
-            </div>
-          </div>
-        </div>
-
         {/* KPI Summary Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="p-4 rounded-xl border border-border bg-card shadow-xs flex items-center justify-between">
@@ -445,49 +402,12 @@ export default function AdminTeachers({
           </div>
         </div>
 
-        {/* Filter Pills: All / Homeroom / Subject only */}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setRoleFilter("all")}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-              roleFilter === "all"
-                ? "bg-foreground text-background font-semibold"
-                : "bg-muted/70 text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Semua Guru ({teachers.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setRoleFilter("homeroom")}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-              roleFilter === "homeroom"
-                ? "bg-foreground text-background font-semibold"
-                : "bg-muted/70 text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Wali Kelas Saja ({summary.total_homeroom})
-          </button>
-          <button
-            type="button"
-            onClick={() => setRoleFilter("subject")}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-              roleFilter === "subject"
-                ? "bg-foreground text-background font-semibold"
-                : "bg-muted/70 text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Guru Mapel Saja ({summary.total_subject_only})
-          </button>
-        </div>
-
         {/* Main Teachers Table */}
-        <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden space-y-0">
-          <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+        <div className="rounded-2xl border border-border/80 bg-card shadow-xs overflow-hidden space-y-0">
+          <div className="px-5 py-4 border-b border-border/80 flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-semibold tracking-tight text-foreground">
-                Daftar Tenaga Pendidik & Penugasan Mengajar
+              <h3 className="text-base font-bold tracking-tight text-foreground">
+                Daftar Tenaga Pendidik &amp; Penugasan Mengajar
               </h3>
               <p className="text-xs text-muted-foreground">
                 Kelola identitas guru, tanggung jawab wali kelas, serta mata pelajaran yang diampu
@@ -498,12 +418,53 @@ export default function AdminTeachers({
             </Badge>
           </div>
 
+          <div className="px-5 py-3.5 border-b border-border/80 bg-muted/15">
+            <TableToolbar
+              searchValue={searchTerm}
+              onSearchChange={setSearchTerm}
+              searchPlaceholder="Cari guru, NIP, mapel, kelas..."
+              filters={[
+                ...(isYayasanAdmin && schools.length > 0
+                  ? [
+                      {
+                        key: "school",
+                        label: "Unit Sekolah",
+                        value: selectedSchoolId ? String(selectedSchoolId) : "all",
+                        onChange: handleSchoolFilterChange,
+                        options: [
+                          { value: "all", label: "Semua Unit" },
+                          ...schools.map((s) => ({ value: String(s.id), label: s.nama_unit })),
+                        ],
+                      },
+                    ]
+                  : []),
+                {
+                  key: "role",
+                  label: "Peran Guru",
+                  value: roleFilter,
+                  onChange: (val) => setRoleFilter(val as "all" | "homeroom" | "subject"),
+                  options: [
+                    { value: "all", label: `Semua Guru (${teachers.length})` },
+                    { value: "homeroom", label: `Wali Kelas (${summary.total_homeroom})` },
+                    { value: "subject", label: `Guru Mapel (${summary.total_subject_only})` },
+                  ],
+                },
+              ]}
+              onResetFilters={() => {
+                setRoleFilter("all")
+                if (isYayasanAdmin && selectedSchoolId) {
+                  handleSchoolFilterChange("all")
+                }
+              }}
+            />
+          </div>
+
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-12 text-center">No</TableHead>
-                  <TableHead>Nama Guru & Identitas</TableHead>
+                  <TableHead>Nama Guru &amp; Identitas</TableHead>
                   {isYayasanAdmin && <TableHead>Unit Sekolah</TableHead>}
                   <TableHead>Tugas Wali Kelas</TableHead>
                   <TableHead>Mata Pelajaran yang Diampu</TableHead>
@@ -513,7 +474,7 @@ export default function AdminTeachers({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredTeachers.length === 0 ? (
+                {teacherPagination.paginatedItems.length === 0 ? (
                   <TableRow>
                     <TableCell
                       colSpan={isYayasanAdmin ? 8 : 7}
@@ -523,10 +484,10 @@ export default function AdminTeachers({
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredTeachers.map((teacher, index) => (
+                  teacherPagination.paginatedItems.map((teacher, index) => (
                     <TableRow key={teacher.id}>
                       <TableCell className="text-center font-mono text-xs text-muted-foreground">
-                        {index + 1}
+                        {teacherPagination.startItem + index}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-3">
@@ -640,6 +601,16 @@ export default function AdminTeachers({
               </TableBody>
             </Table>
           </div>
+          <TablePagination
+            page={teacherPagination.page}
+            totalPages={teacherPagination.totalPages}
+            totalItems={teacherPagination.totalItems}
+            perPage={teacherPagination.perPage}
+            startItem={teacherPagination.startItem}
+            endItem={teacherPagination.endItem}
+            onPageChange={teacherPagination.setPage}
+            onPerPageChange={teacherPagination.setPerPage}
+          />
         </div>
       </div>
 

@@ -18,6 +18,8 @@ import {
 import { Button } from "@/components/Button"
 import { Badge } from "@/components/Badge"
 import { Alert } from "@/components/Alert"
+import { TableToolbar } from "@/components/TableToolbar"
+import { TablePagination, useTablePagination } from "@/components/TablePagination"
 import {
   Table,
   TableBody,
@@ -112,6 +114,17 @@ export default function AdminAttendance({
     )
   }, [classRecaps, searchTerm])
 
+  const recapPagination = useTablePagination(filteredClassRecaps, 10, [
+    searchTerm,
+    selectedSchoolId,
+  ])
+
+  const sessionPagination = useTablePagination(recentSessions, 10, [selectedSchoolId])
+
+  const handleSchoolFilterChange = (schoolId: string) => {
+    handleSchoolChange(schoolId === "all" ? "" : schoolId)
+  }
+
   return (
     <AdminLayout
       title="Rekapitulasi Presensi Siswa"
@@ -130,64 +143,6 @@ export default function AdminAttendance({
       <Head title="Rekap Presensi Siswa - Panel Admin" />
 
       <div className="space-y-6">
-        {/* Unit Filter (For Yayasan Admin) & Search Bar */}
-        <div className="rounded-xl border border-border bg-card p-4 shadow-xs">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5 mr-1">
-                <Building className="size-3.5" />
-                Unit Sekolah:
-              </span>
-
-              {isYayasanAdmin ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => handleSchoolChange("")}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-                      !selectedSchoolId
-                        ? "bg-primary text-primary-foreground font-semibold shadow-2xs"
-                        : "bg-muted text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    Semua Unit
-                  </button>
-                  {schools.map((school) => (
-                    <button
-                      key={school.id}
-                      type="button"
-                      onClick={() => handleSchoolChange(school.id.toString())}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-                        selectedSchoolId === school.id
-                          ? "bg-primary text-primary-foreground font-semibold shadow-2xs"
-                          : "bg-muted text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {school.nama_unit}
-                    </button>
-                  ))}
-                </>
-              ) : (
-                <Badge variant="secondary" className="text-xs font-semibold">
-                  {schools[0]?.nama_unit || "Unit Sekolah Anda"}
-                </Badge>
-              )}
-            </div>
-
-            {/* Quick Search in Table */}
-            <div className="relative w-full sm:w-64">
-              <Search className="absolute left-2.5 top-2.5 size-3.5 text-muted-foreground" />
-              <input
-                type="text"
-                placeholder="Cari kelas / wali kelas..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-input bg-background text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
-              />
-            </div>
-          </div>
-        </div>
-
         {/* Aggregate KPI Stats */}
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
           <div className="p-4 rounded-xl border border-border bg-card shadow-xs space-y-1">
@@ -262,10 +217,10 @@ export default function AdminAttendance({
         </div>
 
         {/* Class Recaps Table */}
-        <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden space-y-0">
-          <div className="px-5 py-4 border-b border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+        <div className="rounded-2xl border border-border/80 bg-card shadow-xs overflow-hidden space-y-0">
+          <div className="px-5 py-4 border-b border-border/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold tracking-tight text-foreground">
+              <h3 className="text-base font-bold tracking-tight text-foreground">
                 Rekap Kehadiran per Rombongan Belajar
               </h3>
               <p className="text-xs text-muted-foreground">
@@ -275,6 +230,31 @@ export default function AdminAttendance({
             <Badge variant="outline" className="text-xs">
               {filteredClassRecaps.length} Kelas
             </Badge>
+          </div>
+
+          <div className="px-5 py-3.5 border-b border-border/80 bg-muted/15">
+            <TableToolbar
+              searchValue={searchTerm}
+              onSearchChange={setSearchTerm}
+              searchPlaceholder="Cari kelas / wali kelas..."
+              filters={
+                isYayasanAdmin && schools.length > 0
+                  ? [
+                      {
+                        key: "school",
+                        label: "Unit Sekolah",
+                        value: selectedSchoolId ? String(selectedSchoolId) : "all",
+                        onChange: handleSchoolFilterChange,
+                        options: [
+                          { value: "all", label: "Semua Unit" },
+                          ...schools.map((s) => ({ value: String(s.id), label: s.nama_unit })),
+                        ],
+                      },
+                    ]
+                  : []
+              }
+              onResetFilters={() => handleSchoolFilterChange("all")}
+            />
           </div>
 
           <div className="overflow-x-auto">
@@ -295,17 +275,17 @@ export default function AdminAttendance({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredClassRecaps.length === 0 ? (
+                {recapPagination.paginatedItems.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={11} className="text-center py-8 text-xs text-muted-foreground">
                       Tidak ada data kelas yang cocok dengan filter atau pencarian.
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredClassRecaps.map((cls, index) => (
+                  recapPagination.paginatedItems.map((cls, index) => (
                     <TableRow key={cls.id}>
                       <TableCell className="text-center font-mono text-xs text-muted-foreground">
-                        {index + 1}
+                        {recapPagination.startItem + index}
                       </TableCell>
                       <TableCell className="font-semibold text-xs text-foreground">
                         {cls.name}
@@ -346,10 +326,20 @@ export default function AdminAttendance({
               </TableBody>
             </Table>
           </div>
+          <TablePagination
+            page={recapPagination.page}
+            totalPages={recapPagination.totalPages}
+            totalItems={recapPagination.totalItems}
+            perPage={recapPagination.perPage}
+            startItem={recapPagination.startItem}
+            endItem={recapPagination.endItem}
+            onPageChange={recapPagination.setPage}
+            onPerPageChange={recapPagination.setPerPage}
+          />
         </div>
 
         {/* Recent Attendance Sessions Table */}
-        <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden space-y-0">
+        <div className="rounded-2xl border border-border/80 bg-card shadow-xs overflow-hidden space-y-0">
           <div className="px-5 py-4 border-b border-border flex items-center justify-between">
             <div>
               <h3 className="text-sm font-semibold tracking-tight text-foreground">
@@ -379,17 +369,17 @@ export default function AdminAttendance({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {recentSessions.length === 0 ? (
+                {sessionPagination.paginatedItems.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={8} className="text-center py-8 text-xs text-muted-foreground">
                       Belum ada sesi presensi yang tersimpan dalam sistem.
                     </TableCell>
                   </TableRow>
                 ) : (
-                  recentSessions.map((session, index) => (
+                  sessionPagination.paginatedItems.map((session, index) => (
                     <TableRow key={session.id}>
                       <TableCell className="text-center font-mono text-xs text-muted-foreground">
-                        {index + 1}
+                        {sessionPagination.startItem + index}
                       </TableCell>
                       <TableCell className="font-semibold text-xs text-foreground">
                         {session.formatted_date}
@@ -423,6 +413,16 @@ export default function AdminAttendance({
               </TableBody>
             </Table>
           </div>
+          <TablePagination
+            page={sessionPagination.page}
+            totalPages={sessionPagination.totalPages}
+            totalItems={sessionPagination.totalItems}
+            perPage={sessionPagination.perPage}
+            startItem={sessionPagination.startItem}
+            endItem={sessionPagination.endItem}
+            onPageChange={sessionPagination.setPage}
+            onPerPageChange={sessionPagination.setPerPage}
+          />
         </div>
       </div>
     </AdminLayout>
