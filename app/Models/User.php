@@ -12,6 +12,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 #[Fillable([
+    'sso_sub',
     'name',
     'username',
     'email',
@@ -22,6 +23,7 @@ use Illuminate\Notifications\Notifiable;
     'mdm_orang_tua_id',
     'school_id',
     'role',
+    'available_roles',
     'identifier',
     'is_aktif',
     'foto_url',
@@ -44,29 +46,67 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => UserRole::class,
+            'available_roles' => 'array',
             'is_aktif' => 'boolean',
             'mdm_synced_at' => 'datetime',
         ];
     }
 
+    /**
+     * Get the list of valid LMS roles assigned to this user.
+     *
+     * @return array<int, string>
+     */
+    public function availableLmsRoles(): array
+    {
+        $roles = is_array($this->available_roles) ? $this->available_roles : [];
+        $validValues = UserRole::values();
+        $filtered = array_values(array_unique(array_filter(
+            $roles,
+            fn (mixed $r): bool => is_string($r) && in_array($r, $validValues, true)
+        )));
+
+        $primary = $this->role instanceof UserRole ? $this->role->value : (string) $this->role;
+        if ($primary !== '' && in_array($primary, $validValues, true) && ! in_array($primary, $filtered, true)) {
+            array_unshift($filtered, $primary);
+        }
+
+        return $filtered;
+    }
+
+    /**
+     * Resolve the currently active role (supporting multi-role session switching).
+     */
+    public function activeRole(): ?UserRole
+    {
+        if (app()->bound('session')) {
+            $sessionRole = app('session')->get('active_role');
+            if (is_string($sessionRole) && in_array($sessionRole, $this->availableLmsRoles(), true)) {
+                return UserRole::tryFrom($sessionRole);
+            }
+        }
+
+        return $this->role instanceof UserRole ? $this->role : UserRole::tryFrom((string) $this->role);
+    }
+
     public function isYayasanAdmin(): bool
     {
-        return $this->role === UserRole::YayasanAdmin;
+        return $this->activeRole() === UserRole::YayasanAdmin;
     }
 
     public function isSchoolAdmin(): bool
     {
-        return $this->role === UserRole::SchoolAdmin;
+        return $this->activeRole() === UserRole::SchoolAdmin;
     }
 
     public function isTeacher(): bool
     {
-        return $this->role === UserRole::Teacher;
+        return $this->activeRole() === UserRole::Teacher;
     }
 
     public function isStudent(): bool
     {
-        return $this->role === UserRole::Student;
+        return $this->activeRole() === UserRole::Student;
     }
 
     public function school()

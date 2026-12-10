@@ -9,6 +9,9 @@ import {
   Building2,
   Bell,
   ChevronRight,
+  ChevronDown,
+  ArrowLeftRight,
+  Check,
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react"
@@ -76,6 +79,28 @@ export function AuthenticatedLayout({
   }
   const [isLogoutModalOpen, setIsLogoutModalOpen] = React.useState(false)
   const [isLoggingOut, setIsLoggingOut] = React.useState(false)
+  const [isRoleMenuOpen, setIsRoleMenuOpen] = React.useState(false)
+  const roleMenuRef = React.useRef<HTMLDivElement>(null)
+
+  React.useEffect(() => {
+    if (!isRoleMenuOpen) return
+    const handleClickOutside = (event: MouseEvent) => {
+      if (roleMenuRef.current && !roleMenuRef.current.contains(event.target as Node)) {
+        setIsRoleMenuOpen(false)
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside)
+    return () => document.removeEventListener("mousedown", handleClickOutside)
+  }, [isRoleMenuOpen])
+
+  const availableRoles = user.available_roles ?? []
+  const currentActiveRole = (user.role ?? role) as UserRole
+
+  const handleSwitchRole = (targetRole: UserRole) => {
+    setIsRoleMenuOpen(false)
+    if (targetRole === currentActiveRole) return
+    router.post("/auth/switch-role", { role: targetRole })
+  }
 
   const handleLogout = () => {
     setIsLoggingOut(true)
@@ -352,6 +377,49 @@ export function AuthenticatedLayout({
               <Bell className="size-4" />
               <span className="absolute top-2 right-2 size-2 rounded-full bg-primary ring-2 ring-card" />
             </Button>
+
+            {availableRoles.length > 1 && (
+              <div className="relative" ref={roleMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => setIsRoleMenuOpen((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border border-border bg-background hover:bg-muted text-xs font-medium text-foreground transition-colors cursor-pointer"
+                  title="Ganti Peran Aktif"
+                >
+                  <ArrowLeftRight className="size-3.5 text-primary shrink-0" />
+                  <span className="hidden md:inline max-w-[120px] truncate">
+                    {roleLabels[currentActiveRole]?.label || currentActiveRole}
+                  </span>
+                  <ChevronDown className="size-3.5 text-muted-foreground shrink-0" />
+                </button>
+
+                {isRoleMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-52 rounded-xl border border-border bg-popover p-1.5 shadow-lg z-50">
+                    <div className="px-2.5 py-1.5 text-[11px] font-semibold text-muted-foreground border-b border-border/60 mb-1">
+                      Ganti Peran Aktif
+                    </div>
+                    {availableRoles.map((r) => {
+                      const isCurrent = r === currentActiveRole
+                      return (
+                        <button
+                          key={r}
+                          type="button"
+                          onClick={() => handleSwitchRole(r)}
+                          className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
+                            isCurrent
+                              ? "bg-primary/10 text-primary font-semibold"
+                              : "text-foreground hover:bg-muted"
+                          }`}
+                        >
+                          <span>{roleLabels[r]?.label || r}</span>
+                          {isCurrent && <Check className="size-3.5 text-primary" />}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="hidden sm:flex items-center gap-2.5 pl-2.5 border-l border-border/80">
               <div className="size-8 rounded-full bg-brand-soft text-brand-deep dark:text-primary font-bold text-xs flex items-center justify-center shrink-0">

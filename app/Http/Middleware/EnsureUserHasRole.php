@@ -22,14 +22,15 @@ class EnsureUserHasRole
             return redirect()->route('login');
         }
 
-        $roleValue = $user->role instanceof UserRole ? $user->role->value : (string) $user->role;
+        $activeRole = $user->activeRole();
+        $roleValue = $activeRole instanceof UserRole ? $activeRole->value : (string) $activeRole;
 
         if (in_array($roleValue, $roles, true)) {
             return $next($request);
         }
 
-        // Redirect user to their own dashboard based on their role
-        $targetRoute = match ($user->role) {
+        // Redirect user to their own dashboard based on their active role
+        $targetRoute = match ($activeRole) {
             UserRole::YayasanAdmin, UserRole::SchoolAdmin => 'admin.dashboard',
             UserRole::Teacher => 'teacher.dashboard',
             UserRole::Student => 'student.dashboard',

@@ -17,6 +17,7 @@ export interface User {
     name: string;
     email: string;
     role?: UserRole;
+    available_roles?: UserRole[];
     identifier?: string | null;
     school_id?: number | null;
     school_name?: string | null;

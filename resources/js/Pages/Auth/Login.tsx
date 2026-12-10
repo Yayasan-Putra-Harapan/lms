@@ -1,30 +1,17 @@
 import * as React from "react"
-import { Head, useForm } from "@inertiajs/react"
-import { Eye, EyeOff, LogIn } from "lucide-react"
-import { Button } from "@/components/Button"
-import { Input } from "@/components/Input"
+import { Head, usePage } from "@inertiajs/react"
+import { ShieldCheck } from "lucide-react"
 import { Alert } from "@/components/Alert"
 import { BrandLogo } from "@/components/BrandLogo"
+import { PageProps } from "@/types"
 
 interface LoginProps {
   status?: string
 }
 
 export default function Login({ status }: LoginProps) {
-  const [showPassword, setShowPassword] = React.useState(false)
-
-  const { data, setData, post, processing, errors, reset } = useForm({
-    login: "",
-    password: "",
-    remember: false,
-  })
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    post("/login", {
-      onFinish: () => reset("password"),
-    })
-  }
+  const { props } = usePage<PageProps>()
+  const flash = props.flash
 
   return (
     <div className="min-h-screen bg-background text-foreground grid lg:grid-cols-12">
@@ -109,106 +96,43 @@ export default function Login({ status }: LoginProps) {
                 Masuk ke Akun Anda
               </h2>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                Masukkan email sekolah atau nomor identitas (NISN / NIP) untuk mengakses portal.
+                Gunakan akun terpadu Yayasan Putra Harapan melalui portal Single Sign-On (SSO) untuk mengakses LMS.
               </p>
             </div>
 
-            {status && (
+            {(status || flash?.info) && (
               <Alert
                 type="info"
                 title="Informasi"
-                description={status}
+                description={status || flash?.info || ""}
               />
             )}
 
-            {errors.login && (
+            {flash?.warning && (
+              <Alert
+                type="warning"
+                title="Perhatian"
+                description={flash.warning}
+              />
+            )}
+
+            {flash?.error && (
               <Alert
                 type="destructive"
                 title="Gagal Masuk"
-                description={errors.login}
+                description={flash.error}
               />
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <Input
-                label="Email / NISN / NIP"
-                id="login"
-                type="text"
-                name="login"
-                value={data.login}
-                onChange={(e) => setData("login", e.target.value)}
-                placeholder="contoh: budi.guru@putraharapan.sch.id"
-                error={errors.login}
-                className="h-11 text-sm"
-                required
-                autoFocus
-              />
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="password"
-                  className="text-xs font-medium text-foreground tracking-tight block"
-                >
-                  Kata Sandi
-                </label>
-                <div className="relative">
-                  <input
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    name="password"
-                    value={data.password}
-                    onChange={(e) => setData("password", e.target.value)}
-                    placeholder="Masukkan kata sandi"
-                    aria-invalid={!!errors.password}
-                    required
-                    className={`h-11 w-full min-w-0 rounded-lg border bg-card px-3.5 pr-10 py-2 text-sm shadow-2xs transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 dark:bg-input/30 ${
-                      errors.password
-                        ? "border-destructive focus-visible:ring-destructive/30"
-                        : "border-input"
-                    }`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute inset-y-0 right-0 flex items-center px-3.5 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                    aria-label={showPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
-                  >
-                    {showPassword ? (
-                      <EyeOff className="size-4" />
-                    ) : (
-                      <Eye className="size-4" />
-                    )}
-                  </button>
-                </div>
-                {errors.password && (
-                  <p className="text-xs text-destructive font-medium tracking-tight">
-                    {errors.password}
-                  </p>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between text-sm pt-0.5">
-                <label className="flex items-center gap-2.5 cursor-pointer text-muted-foreground hover:text-foreground select-none">
-                  <input
-                    type="checkbox"
-                    checked={data.remember}
-                    onChange={(e) => setData("remember", e.target.checked)}
-                    className="size-4 rounded border-input bg-card accent-primary cursor-pointer"
-                  />
-                  <span>Ingat saya di perangkat ini</span>
-                </label>
-              </div>
-
-              <Button
-                type="submit"
-                size="lg"
-                className="w-full h-11 text-sm font-semibold mt-1"
-                loading={processing}
-                leftIcon={<LogIn className="size-4" />}
+            <div className="pt-2">
+              <a
+                href="/auth/redirect"
+                className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-lg bg-primary text-primary-foreground text-sm font-semibold shadow-xs hover:bg-primary/90 transition-colors"
               >
-                Masuk ke Sistem
-              </Button>
-            </form>
+                <ShieldCheck className="size-4" />
+                <span>Login menggunakan SSO</span>
+              </a>
+            </div>
           </div>
 
           {/* Footer Formal */}

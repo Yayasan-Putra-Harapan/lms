@@ -34,7 +34,7 @@ class AuthenticatedSessionController extends Controller
         if (Auth::check()) {
             $user = Auth::user();
 
-            $targetRoute = match ($user->role) {
+            $targetRoute = match ($user->activeRole()) {
                 UserRole::YayasanAdmin, UserRole::SchoolAdmin => 'admin.dashboard',
                 UserRole::Teacher => 'teacher.dashboard',
                 UserRole::Student => 'student.dashboard',
@@ -110,8 +110,9 @@ class AuthenticatedSessionController extends Controller
 
         RateLimiter::clear($throttleKey);
         $request->session()->regenerate();
+        $request->session()->put('active_role', $authenticatedUser->role instanceof UserRole ? $authenticatedUser->role->value : (string) $authenticatedUser->role);
 
-        $targetRoute = match ($authenticatedUser->role) {
+        $targetRoute = match ($authenticatedUser->activeRole()) {
             UserRole::YayasanAdmin, UserRole::SchoolAdmin => 'admin.dashboard',
             UserRole::Teacher => 'teacher.dashboard',
             UserRole::Student => 'student.dashboard',

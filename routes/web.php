@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\MdmSyncController as AdminMdmSyncController;
 use App\Http\Controllers\Admin\SubjectController as AdminSubjectController;
 use App\Http\Controllers\Admin\TeacherController as AdminTeacherController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\SsoController;
 use App\Http\Controllers\Student\AttendanceController as StudentAttendanceController;
 use App\Http\Controllers\Student\CourseController as StudentCourseController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
@@ -26,7 +27,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     if (Auth::check()) {
         $user = Auth::user();
-        $targetRoute = match ($user->role) {
+        $targetRoute = match ($user->activeRole()) {
             UserRole::YayasanAdmin, UserRole::SchoolAdmin => 'admin.dashboard',
             UserRole::Teacher => 'teacher.dashboard',
             UserRole::Student => 'student.dashboard',
@@ -43,12 +44,18 @@ Route::get('/', function () {
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
     Route::post('/login', [AuthenticatedSessionController::class, 'store'])->name('login.store');
+    Route::get('/auth/redirect', [SsoController::class, 'redirect'])->name('sso.redirect');
+    Route::get('/dev-login', [SsoController::class, 'devLogin'])->name('dev.login');
 });
 
-// Authenticated Logout
-Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])
-    ->middleware('auth')
-    ->name('logout');
+// OIDC Callback (outside guest middleware to support post_logout_redirect_uri cleanly)
+Route::get('/auth/callback', [SsoController::class, 'callback'])->name('sso.callback');
+
+// Authenticated Role Switch & Logout
+Route::middleware('auth')->group(function () {
+    Route::post('/auth/switch-role', [SsoController::class, 'switchRole'])->name('auth.switch-role');
+    Route::post('/logout', [SsoController::class, 'logout'])->name('logout');
+});
 
 // Authenticated Role Dashboards & Modules
 Route::middleware(['auth'])->group(function () {
