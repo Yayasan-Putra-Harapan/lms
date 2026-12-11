@@ -3,57 +3,65 @@
 namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
-use App\Models\AcademicYear;
-use App\Models\StudentClass;
+use App\Models\ClassSubjectTeacher;
+use App\Services\Mdm\MdmMasterDataService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DashboardController extends Controller
 {
+    public function __construct(
+        private readonly MdmMasterDataService $mdm,
+    ) {}
+
     /**
      * Display the Teacher Portal Dashboard.
      */
     public function index(Request $request): Response
     {
         $user = $request->user();
+        $teacherId = $user->mdmTeacherId();
 
-        $activeAcademicYear = AcademicYear::where('is_aktif', true)->first();
+        $activeAcademicYear = $this->mdm->getActiveAcademicYear();
+        $allClasses = $this->mdm->getClasses();
+        $classesMap = $allClasses->keyBy('id');
+        $subjectsMap = $this->mdm->getSubjects()->keyBy('id');
 
-        // Homeroom class (wali kelas)
-        $homeroomClass = StudentClass::where('homeroom_teacher_id', $user->id)
-            ->withCount('students')
-            ->first();
+        $homeroomClass = $allClasses->firstWhere('homeroom_teacher_id', $teacherId);
+        $homeroomStudentsCount = $homeroomClass
+            ? $this->mdm->getClassStudents($homeroomClass['id'])->count()
+            : 0;
 
-        // Teaching assignments (Mata pelajaran dan kelas yang diampu)
-        $teachingAssignments = DB::table('class_subject_teacher')
-            ->join('student_classes', 'class_subject_teacher.student_class_id', '=', 'student_classes.id')
-            ->join('subjects', 'class_subject_teacher.subject_id', '=', 'subjects.id')
-            ->where('class_subject_teacher.teacher_id', $user->id)
-            ->select(
-                'class_subject_teacher.id as course_id',
-                'student_classes.id as class_id',
-                'student_classes.name as class_name',
-                'student_classes.level as class_level',
-                'subjects.id as subject_id',
-                'subjects.name as subject_name',
-                'subjects.code as subject_code'
-            )
-            ->get();
+        $teachingAssignments = ClassSubjectTeacher::where('teacher_id', $teacherId)
+            ->get()
+            ->map(function (ClassSubjectTeacher $cst) use ($classesMap, $subjectsMap): array {
+                $cls = $classesMap->get($cst->student_class_id);
+                $sub = $subjectsMap->get($cst->subject_id);
+
+                return [
+                    'course_id' => $cst->id,
+                    'class_id' => $cst->student_class_id,
+                    'class_name' => $cls['name'] ?? '-',
+                    'class_level' => $cls['level'] ?? '-',
+                    'subject_id' => $cst->subject_id,
+                    'subject_name' => $sub['name'] ?? '-',
+                    'subject_code' => $sub['code'] ?? '-',
+                ];
+            })->values();
 
         $classIds = $teachingAssignments->pluck('class_id')->unique();
-        $totalStudentsTaught = DB::table('class_student')
-            ->whereIn('student_class_id', $classIds)
-            ->distinct('student_id')
-            ->count('student_id');
+        $totalStudentsTaught = $classIds
+            ->flatMap(fn (int $cid) => $this->mdm->getClassStudents($cid)->pluck('id'))
+            ->unique()
+            ->count();
 
         return Inertia::render('Teacher/Dashboard', [
             'homeroomClass' => $homeroomClass ? [
-                'id' => $homeroomClass->id,
-                'name' => $homeroomClass->name,
-                'level' => $homeroomClass->level,
-                'students_count' => $homeroomClass->students_count,
+                'id' => $homeroomClass['id'],
+                'name' => $homeroomClass['name'],
+                'level' => $homeroomClass['level'],
+                'students_count' => $homeroomStudentsCount,
             ] : null,
             'teachingAssignments' => $teachingAssignments,
             'stats' => [
@@ -62,8 +70,8 @@ class DashboardController extends Controller
                 'total_students' => $totalStudentsTaught,
             ],
             'activeAcademicYear' => $activeAcademicYear ? [
-                'nama' => $activeAcademicYear->nama,
-                'semester' => $activeAcademicYear->semester,
+                'nama' => $activeAcademicYear['nama'],
+                'semester' => $activeAcademicYear['semester'],
             ] : null,
         ]);
     }

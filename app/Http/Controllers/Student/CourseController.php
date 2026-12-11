@@ -9,6 +9,7 @@ use App\Models\AssignmentSubmission;
 use App\Models\ClassSubjectTeacher;
 use App\Models\CourseTopic;
 use App\Models\Exam;
+use App\Services\Mdm\MdmMasterDataService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -17,41 +18,47 @@ use Inertia\Response;
 
 class CourseController extends Controller
 {
+    public function __construct(public MdmMasterDataService $mdm) {}
+
     /**
      * List all subjects/courses enrolled by the student's class.
      */
     public function index(Request $request): Response
     {
         $user = $request->user();
-        $classIds = $user->studentClasses()->pluck('student_classes.id')->all();
+        $studentId = $user->mdmStudentId();
+        $classes = $this->mdm->getStudentClasses($studentId);
+        $classIds = $classes->pluck('id')->all();
+        $classesById = $classes->keyBy('id');
+        $subjectsById = $this->mdm->getSubjects()->keyBy('id');
+        $teachersById = $this->mdm->getTeachers()->keyBy('id');
 
         $courses = ClassSubjectTeacher::query()
             ->whereIn('student_class_id', $classIds)
-            ->with([
-                'subject:id,name,code',
-                'teacher:id,name',
-                'studentClass:id,name',
-            ])
             ->withCount([
                 'topics as published_topics_count' => fn ($q) => $q->where('is_published', true),
             ])
             ->get()
-            ->map(function (ClassSubjectTeacher $course) use ($user): array {
+            ->map(function (ClassSubjectTeacher $course) use ($studentId, $classesById, $subjectsById, $teachersById): array {
                 $topicIds = CourseTopic::where('class_subject_teacher_id', $course->id)
                     ->where('is_published', true)
                     ->pluck('id');
 
                 $assignmentIds = Assignment::whereIn('course_topic_id', $topicIds)->pluck('id');
                 $submittedCount = AssignmentSubmission::whereIn('assignment_id', $assignmentIds)
-                    ->where('student_id', $user->id)
+                    ->where('student_id', $studentId)
                     ->count();
+
+                $subject = $subjectsById->get($course->subject_id);
+                $teacher = $teachersById->get($course->teacher_id);
+                $studentClass = $classesById->get($course->student_class_id);
 
                 return [
                     'id' => $course->id,
-                    'subject_name' => $course->subject?->name ?? '-',
-                    'subject_code' => $course->subject?->code ?? '-',
-                    'teacher_name' => $course->teacher?->name ?? '-',
-                    'class_name' => $course->studentClass?->name ?? '-',
+                    'subject_name' => $subject['name'] ?? '-',
+                    'subject_code' => $subject['code'] ?? '-',
+                    'teacher_name' => $teacher['name'] ?? '-',
+                    'class_name' => $studentClass['name'] ?? '-',
                     'published_topics_count' => $course->published_topics_count,
                     'pending_assignments_count' => max(0, $assignmentIds->count() - $submittedCount),
                 ];
@@ -68,7 +75,8 @@ class CourseController extends Controller
     public function show(Request $request, ClassSubjectTeacher $course): Response
     {
         $user = $request->user();
-        $this->authorizeStudentCourse($user->id, $course);
+        $studentId = $user->mdmStudentId();
+        $this->authorizeStudentCourse($studentId, $course);
 
         $recent = collect($request->session()->get('recent_courses', []))
             ->prepend($course->id)
@@ -78,7 +86,9 @@ class CourseController extends Controller
             ->all();
         $request->session()->put('recent_courses', $recent);
 
-        $course->load(['subject:id,name,code', 'teacher:id,name', 'studentClass:id,name']);
+        $subject = $this->mdm->findSubject($course->subject_id);
+        $teacher = $this->mdm->findTeacher($course->teacher_id);
+        $studentClass = $this->mdm->findClass($course->student_class_id);
 
         $topics = CourseTopic::query()
             ->where('class_subject_teacher_id', $course->id)
@@ -89,11 +99,11 @@ class CourseController extends Controller
 
         $assignmentIds = $topics->flatMap->assignments->pluck('id')->all();
         $submissions = AssignmentSubmission::whereIn('assignment_id', $assignmentIds)
-            ->where('student_id', $user->id)
+            ->where('student_id', $studentId)
             ->get()
             ->keyBy('assignment_id');
         $completions = AssignmentCompletion::whereIn('assignment_id', $assignmentIds)
-            ->where('student_id', $user->id)
+            ->where('student_id', $studentId)
             ->pluck('assignment_id')
             ->flip();
 
@@ -101,7 +111,7 @@ class CourseController extends Controller
             ->where('class_subject_teacher_id', $course->id)
             ->whereNotNull('course_topic_id')
             ->where('status', 'published')
-            ->with(['attempts' => fn ($q) => $q->where('student_id', $user->id)])
+            ->with(['attempts' => fn ($q) => $q->where('student_id', $studentId)])
             ->get()
             ->groupBy('course_topic_id');
 
@@ -157,10 +167,10 @@ class CourseController extends Controller
         return Inertia::render('Student/Courses/Show', [
             'course' => [
                 'id' => $course->id,
-                'subject_name' => $course->subject?->name ?? '-',
-                'subject_code' => $course->subject?->code ?? '-',
-                'teacher_name' => $course->teacher?->name ?? '-',
-                'class_name' => $course->studentClass?->name ?? '-',
+                'subject_name' => $subject['name'] ?? '-',
+                'subject_code' => $subject['code'] ?? '-',
+                'teacher_name' => $teacher['name'] ?? '-',
+                'class_name' => $studentClass['name'] ?? '-',
             ],
             'topics' => $formattedTopics,
         ]);
@@ -172,12 +182,14 @@ class CourseController extends Controller
     public function showAssignment(Request $request, Assignment $assignment): Response
     {
         $user = $request->user();
+        $studentId = $user->mdmStudentId();
         $course = $assignment->courseTopic->classSubjectTeacher;
-        $this->authorizeStudentCourse($user->id, $course);
+        $this->authorizeStudentCourse($studentId, $course);
 
-        $course->load(['subject:id,name', 'teacher:id,name', 'studentClass:id,name']);
+        $subject = $this->mdm->findSubject($course->subject_id);
+        $teacher = $this->mdm->findTeacher($course->teacher_id);
         $submission = AssignmentSubmission::where('assignment_id', $assignment->id)
-            ->where('student_id', $user->id)
+            ->where('student_id', $studentId)
             ->first();
 
         $isPastDue = now()->gt($assignment->due_date);
@@ -195,8 +207,8 @@ class CourseController extends Controller
                 'file_url' => $assignment->file_path ? route('student.assignments.file', $assignment->id) : null,
                 'file_name' => $assignment->file_name,
                 'course_id' => $course->id,
-                'subject_name' => $course->subject?->name ?? '-',
-                'teacher_name' => $course->teacher?->name ?? '-',
+                'subject_name' => $subject['name'] ?? '-',
+                'teacher_name' => $teacher['name'] ?? '-',
                 'topic_title' => $assignment->courseTopic->title,
             ],
             'submission' => $submission ? [
@@ -220,11 +232,12 @@ class CourseController extends Controller
     public function submitAssignment(Request $request, Assignment $assignment): RedirectResponse
     {
         $user = $request->user();
+        $studentId = $user->mdmStudentId();
         $course = $assignment->courseTopic->classSubjectTeacher;
-        $this->authorizeStudentCourse($user->id, $course);
+        $this->authorizeStudentCourse($studentId, $course);
 
         $existing = AssignmentSubmission::where('assignment_id', $assignment->id)
-            ->where('student_id', $user->id)
+            ->where('student_id', $studentId)
             ->first();
 
         if ($existing && $existing->status === 'graded') {
@@ -264,7 +277,7 @@ class CourseController extends Controller
         AssignmentSubmission::updateOrCreate(
             [
                 'assignment_id' => $assignment->id,
-                'student_id' => $user->id,
+                'student_id' => $studentId,
             ],
             [
                 'file_path' => $filePath,
@@ -279,7 +292,7 @@ class CourseController extends Controller
         AssignmentCompletion::firstOrCreate(
             [
                 'assignment_id' => $assignment->id,
-                'student_id' => $user->id,
+                'student_id' => $studentId,
             ],
             [
                 'completed_at' => now(),
@@ -295,17 +308,18 @@ class CourseController extends Controller
     public function toggleAssignmentCompletion(Request $request, Assignment $assignment): RedirectResponse
     {
         $user = $request->user();
+        $studentId = $user->mdmStudentId();
         $course = $assignment->courseTopic->classSubjectTeacher;
-        $this->authorizeStudentCourse($user->id, $course);
+        $this->authorizeStudentCourse($studentId, $course);
 
         $isSubmitted = AssignmentSubmission::where('assignment_id', $assignment->id)
-            ->where('student_id', $user->id)
+            ->where('student_id', $studentId)
             ->whereIn('status', ['submitted', 'late', 'graded'])
             ->exists();
 
         if ($isSubmitted) {
             AssignmentCompletion::firstOrCreate(
-                ['assignment_id' => $assignment->id, 'student_id' => $user->id],
+                ['assignment_id' => $assignment->id, 'student_id' => $studentId],
                 ['completed_at' => now()]
             );
 
@@ -313,7 +327,7 @@ class CourseController extends Controller
         }
 
         $existing = AssignmentCompletion::where('assignment_id', $assignment->id)
-            ->where('student_id', $user->id)
+            ->where('student_id', $studentId)
             ->first();
 
         if ($existing) {
@@ -324,7 +338,7 @@ class CourseController extends Controller
 
         AssignmentCompletion::create([
             'assignment_id' => $assignment->id,
-            'student_id' => $user->id,
+            'student_id' => $studentId,
             'completed_at' => now(),
         ]);
 
@@ -338,7 +352,7 @@ class CourseController extends Controller
     {
         $user = $request->user();
         $course = $assignment->courseTopic->classSubjectTeacher;
-        $this->authorizeStudentCourse($user->id, $course);
+        $this->authorizeStudentCourse($user->mdmStudentId(), $course);
 
         if (! $assignment->file_path || ! Storage::disk('public')->exists($assignment->file_path)) {
             abort(404, 'Berkas lampiran tidak ditemukan.');
@@ -349,10 +363,8 @@ class CourseController extends Controller
 
     protected function authorizeStudentCourse(int $studentId, ClassSubjectTeacher $course): void
     {
-        $isEnrolled = $course->studentClass
-            ->students()
-            ->where('users.id', $studentId)
-            ->exists();
+        $isEnrolled = $this->mdm->getStudentClasses($studentId)
+            ->contains('id', $course->student_class_id);
 
         if (! $isEnrolled) {
             abort(403, 'Anda tidak terdaftar di kelas untuk mata pelajaran ini.');

@@ -3,14 +3,18 @@
 namespace App\Services\Auth;
 
 use App\Enums\UserRole;
-use App\Models\School;
 use App\Models\User;
+use App\Services\Mdm\MdmMasterDataService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 class SsoService
 {
+    public function __construct(
+        private readonly MdmMasterDataService $mdmMasterData,
+    ) {}
+
     public function isConfigured(): bool
     {
         return filled(config('services.sso.client_id'))
@@ -240,12 +244,16 @@ class SsoService
             ? $claims['email']
             : "{$sub}@sso.local";
 
-        $unitId = $claims['unit_id'] ?? null;
-        $schoolId = null;
-        if ($unitId !== null) {
-            $schoolId = School::where('mdm_id', $unitId)->value('id')
-                ?? School::where('id', $unitId)->value('id');
-        }
+        $unitId = isset($claims['unit_id']) ? (int) $claims['unit_id'] : null;
+
+        $mdmUser = is_numeric($sub) ? $this->mdmMasterData->findUserById((int) $sub) : null;
+        $karyawanId = $claims['karyawan_id'] ?? $mdmUser['karyawan_id'] ?? null;
+        $siswaId = $claims['siswa_id'] ?? $mdmUser['siswa_id'] ?? null;
+        $orangTuaId = $claims['orang_tua_id'] ?? $mdmUser['orang_tua_id'] ?? null;
+        $identifier = $mdmUser['karyawan']['nip']
+            ?? $mdmUser['siswa']['nisn']
+            ?? $mdmUser['siswa']['nis']
+            ?? null;
 
         $user = User::where('sso_sub', $sub)->first()
             ?? User::where('email', $email)->first()
@@ -261,7 +269,11 @@ class SsoService
             'email' => $email,
             'role' => $primaryRole,
             'available_roles' => $availableValues,
-            'school_id' => $primaryRole === UserRole::YayasanAdmin ? null : ($schoolId ?? $user->school_id),
+            'school_id' => $primaryRole === UserRole::YayasanAdmin ? null : ($unitId ?? $user->school_id),
+            'mdm_karyawan_id' => $karyawanId !== null ? (int) $karyawanId : $user->mdm_karyawan_id,
+            'mdm_siswa_id' => $siswaId !== null ? (int) $siswaId : $user->mdm_siswa_id,
+            'mdm_orang_tua_id' => $orangTuaId !== null ? (int) $orangTuaId : $user->mdm_orang_tua_id,
+            'identifier' => $identifier !== null ? (string) $identifier : $user->identifier,
             'is_aktif' => (bool) ($claims['is_aktif'] ?? true),
         ]);
 

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ClassSubjectTeacher;
 use App\Models\Question;
 use App\Models\QuestionBank;
+use App\Services\Mdm\MdmMasterDataService;
 use App\Services\QuestionImportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,7 +19,10 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class QuestionBankController extends Controller
 {
-    public function __construct(public QuestionImportService $importService) {}
+    public function __construct(
+        public QuestionImportService $importService,
+        private readonly MdmMasterDataService $mdm,
+    ) {}
 
     /**
      * Display list of teacher's question banks.
@@ -26,56 +30,66 @@ class QuestionBankController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
+        $teacherId = $user->mdmTeacherId();
+        $subjectsMap = $this->mdm->getSubjects()->keyBy('id');
+        $unitsMap = $this->mdm->getUnits()->keyBy('id');
+        $classesMap = $this->mdm->getClasses()->keyBy('id');
 
         $banks = QuestionBank::query()
-            ->where('teacher_id', $user->id)
-            ->with(['subject:id,name,code', 'school:id,nama_unit,jenjang'])
+            ->where('teacher_id', $teacherId)
             ->withCount('questions')
             ->latest()
             ->get()
-            ->map(fn (QuestionBank $bank): array => [
-                'id' => $bank->id,
-                'title' => $bank->title,
-                'description' => $bank->description,
-                'level' => $bank->level,
-                'subject_id' => $bank->subject_id,
-                'subject_name' => $bank->subject?->name ?? '-',
-                'subject_code' => $bank->subject?->code ?? '-',
-                'school_id' => $bank->school_id,
-                'school_name' => $bank->school?->nama_unit ?? '-',
-                'questions_count' => $bank->questions_count,
-                'updated_at' => $bank->updated_at?->translatedFormat('d M Y'),
-            ]);
+            ->map(function (QuestionBank $bank) use ($subjectsMap, $unitsMap): array {
+                $sub = $subjectsMap->get($bank->subject_id);
+                $unit = $unitsMap->get($bank->school_id);
 
-        // Subjects taught by this teacher (from class_subject_teacher)
+                return [
+                    'id' => $bank->id,
+                    'title' => $bank->title,
+                    'description' => $bank->description,
+                    'level' => $bank->level,
+                    'subject_id' => $bank->subject_id,
+                    'subject_name' => $sub['name'] ?? '-',
+                    'subject_code' => $sub['code'] ?? '-',
+                    'school_id' => $bank->school_id,
+                    'school_name' => $unit['nama_unit'] ?? '-',
+                    'questions_count' => $bank->questions_count,
+                    'updated_at' => $bank->updated_at?->translatedFormat('d M Y'),
+                ];
+            });
+
         $teachingMeta = ClassSubjectTeacher::query()
-            ->where('teacher_id', $user->id)
-            ->with(['subject:id,name,code', 'studentClass:id,school_id,level'])
+            ->where('teacher_id', $teacherId)
             ->get();
 
         $subjects = $teachingMeta
-            ->pluck('subject')
+            ->pluck('subject_id')
+            ->unique()
+            ->map(fn (int $sid) => $subjectsMap->get($sid))
             ->filter()
-            ->unique('id')
             ->values()
-            ->map(fn ($s): array => [
-                'id' => $s->id,
-                'name' => $s->name,
-                'code' => $s->code,
+            ->map(fn (array $s): array => [
+                'id' => $s['id'],
+                'name' => $s['name'],
+                'code' => $s['code'],
             ]);
 
         $levels = $teachingMeta
-            ->pluck('studentClass.level')
+            ->map(fn (ClassSubjectTeacher $cst) => $classesMap->get($cst->student_class_id)['level'] ?? null)
             ->filter()
             ->unique()
             ->sort()
             ->values();
 
+        $firstClassId = $teachingMeta->first()?->student_class_id;
+        $defaultSchoolId = $user->school_id ?? ($firstClassId ? ($classesMap->get($firstClassId)['school_id'] ?? null) : null);
+
         return Inertia::render('Teacher/QuestionBank/Index', [
             'banks' => $banks,
             'subjects' => $subjects,
             'levels' => $levels,
-            'defaultSchoolId' => $user->school_id ?? $teachingMeta->first()?->studentClass?->school_id,
+            'defaultSchoolId' => $defaultSchoolId,
         ]);
     }
 
@@ -85,23 +99,29 @@ class QuestionBankController extends Controller
     public function storeBank(Request $request): RedirectResponse
     {
         $user = $request->user();
+        $teacherId = $user->mdmTeacherId();
 
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
-            'subject_id' => ['required', 'exists:subjects,id'],
+            'subject_id' => ['required', 'integer'],
             'level' => ['required', 'string', 'max:20'],
             'description' => ['nullable', 'string', 'max:1000'],
         ]);
 
+        if (! $this->mdm->findSubject((int) $validated['subject_id'])) {
+            return back()->with('error', 'Mata pelajaran tidak valid di Master Data.');
+        }
+
+        $firstClassId = ClassSubjectTeacher::where('teacher_id', $teacherId)->value('student_class_id');
         $schoolId = $user->school_id
-            ?? ClassSubjectTeacher::where('teacher_id', $user->id)->with('studentClass')->first()?->studentClass?->school_id;
+            ?? ($firstClassId ? ($this->mdm->findClass((int) $firstClassId)['school_id'] ?? null) : null);
 
         if (! $schoolId) {
             return back()->with('error', 'Unit sekolah tidak ditemukan pada akun Anda.');
         }
 
         $bank = QuestionBank::create([
-            'teacher_id' => $user->id,
+            'teacher_id' => $teacherId,
             'subject_id' => $validated['subject_id'],
             'school_id' => $schoolId,
             'level' => $validated['level'],
@@ -118,13 +138,13 @@ class QuestionBankController extends Controller
      */
     public function updateBank(Request $request, QuestionBank $questionBank): RedirectResponse
     {
-        if ($questionBank->teacher_id !== $request->user()->id) {
+        if ($questionBank->teacher_id !== $request->user()->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
-            'subject_id' => ['required', 'exists:subjects,id'],
+            'subject_id' => ['required', 'integer'],
             'level' => ['required', 'string', 'max:20'],
             'description' => ['nullable', 'string', 'max:1000'],
         ]);
@@ -139,7 +159,7 @@ class QuestionBankController extends Controller
      */
     public function destroyBank(Request $request, QuestionBank $questionBank): RedirectResponse
     {
-        if ($questionBank->teacher_id !== $request->user()->id) {
+        if ($questionBank->teacher_id !== $request->user()->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -160,7 +180,7 @@ class QuestionBankController extends Controller
      */
     public function showBank(Request $request, QuestionBank $questionBank): Response
     {
-        if ($questionBank->teacher_id !== $request->user()->id) {
+        if ($questionBank->teacher_id !== $request->user()->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -196,9 +216,9 @@ class QuestionBankController extends Controller
                 'description' => $questionBank->description,
                 'level' => $questionBank->level,
                 'subject_id' => $questionBank->subject_id,
-                'subject_name' => $questionBank->subject?->name ?? '-',
-                'subject_code' => $questionBank->subject?->code ?? '-',
-                'school_name' => $questionBank->school?->nama_unit ?? '-',
+                'subject_name' => $this->mdm->findSubject($questionBank->subject_id)['name'] ?? '-',
+                'subject_code' => $this->mdm->findSubject($questionBank->subject_id)['code'] ?? '-',
+                'school_name' => $this->mdm->findUnit($questionBank->school_id)['nama_unit'] ?? '-',
             ],
             'questions' => $questions,
         ]);
@@ -209,7 +229,7 @@ class QuestionBankController extends Controller
      */
     public function storeQuestion(Request $request, QuestionBank $questionBank): RedirectResponse
     {
-        if ($questionBank->teacher_id !== $request->user()->id) {
+        if ($questionBank->teacher_id !== $request->user()->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -247,7 +267,7 @@ class QuestionBankController extends Controller
      */
     public function updateQuestion(Request $request, Question $question): RedirectResponse
     {
-        if ($question->questionBank->teacher_id !== $request->user()->id) {
+        if ($question->questionBank->teacher_id !== $request->user()->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -295,7 +315,7 @@ class QuestionBankController extends Controller
      */
     public function destroyQuestion(Request $request, Question $question): RedirectResponse
     {
-        if ($question->questionBank->teacher_id !== $request->user()->id) {
+        if ($question->questionBank->teacher_id !== $request->user()->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -313,12 +333,13 @@ class QuestionBankController extends Controller
      */
     public function previewQuestion(Request $request, Question $question): Response
     {
-        if ($question->questionBank->teacher_id !== $request->user()->id) {
+        if ($question->questionBank->teacher_id !== $request->user()->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
-        $question->load(['questionBank.subject:id,name', 'options']);
+        $question->load(['questionBank', 'options']);
         $bank = $question->questionBank;
+        $subject = $this->mdm->findSubject($bank->subject_id);
 
         $orderedIds = $bank->questions()->latest()->pluck('id')->values();
         $currentIndex = $orderedIds->search($question->id);
@@ -330,7 +351,7 @@ class QuestionBankController extends Controller
             'bank' => [
                 'id' => $bank->id,
                 'title' => $bank->title,
-                'subject_name' => $bank->subject?->name ?? '-',
+                'subject_name' => $subject['name'] ?? '-',
                 'level' => $bank->level,
             ],
             'question' => [
@@ -373,7 +394,7 @@ class QuestionBankController extends Controller
      */
     public function importQuestions(Request $request, QuestionBank $questionBank): RedirectResponse
     {
-        if ($questionBank->teacher_id !== $request->user()->id) {
+        if ($questionBank->teacher_id !== $request->user()->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 

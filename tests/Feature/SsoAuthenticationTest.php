@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
-use App\Models\School;
 use App\Models\User;
+use App\Services\Mdm\MdmMasterDataService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -47,13 +47,18 @@ class SsoAuthenticationTest extends TestCase
     {
         Cache::forget('sso:jwks');
 
-        $school = School::create([
-            'mdm_id' => 3,
-            'kode_unit' => 'SMP-01',
-            'nama_unit' => 'SMP Putra Harapan',
-            'jenjang' => 'SMP',
-            'is_aktif' => true,
-        ]);
+        $this->mock(MdmMasterDataService::class, function ($mock): void {
+            $mock->shouldReceive('findUserById')->with(42)->andReturn([
+                'id' => 42,
+                'karyawan_id' => 101,
+                'siswa_id' => null,
+            ]);
+            $mock->shouldReceive('findUnit')->with(3)->andReturn([
+                'id' => 3,
+                'nama_unit' => 'SMP Putra Harapan',
+                'jenjang' => 'SMP',
+            ]);
+        });
 
         [$privateKey, $jwk] = $this->generateRsaKeyPairAndJwk();
         $nonce = 'test-nonce-123';
@@ -105,7 +110,8 @@ class SsoAuthenticationTest extends TestCase
         $user = User::where('sso_sub', '42')->firstOrFail();
         $this->assertSame(UserRole::SchoolAdmin, $user->role);
         $this->assertSame(['school_admin', 'teacher'], $user->availableLmsRoles());
-        $this->assertSame($school->id, $user->school_id);
+        $this->assertSame(3, $user->school_id);
+        $this->assertSame(101, $user->mdm_karyawan_id);
         $this->assertSame('school_admin', session('active_role'));
     }
 

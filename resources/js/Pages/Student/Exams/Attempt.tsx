@@ -44,6 +44,7 @@ export default function StudentExamAttempt({ exam, attempt, questions = [] }: Pr
   const [remainingSeconds, setRemainingSeconds] = React.useState(attempt.remaining_seconds)
   const [confirmSubmitOpen, setConfirmSubmitOpen] = React.useState(false)
   const [submitting, setSubmitting] = React.useState(false)
+  const [isAutoSubmitting, setIsAutoSubmitting] = React.useState(false)
 
   const [answers, setAnswers] = React.useState<
     Record<number, { selected_option_ids?: number[]; answer_text?: string }>
@@ -58,33 +59,51 @@ export default function StudentExamAttempt({ exam, attempt, questions = [] }: Pr
     return initial
   })
 
+  const answersRef = React.useRef(answers)
+  React.useEffect(() => {
+    answersRef.current = answers
+  }, [answers])
+
   const submitExam = React.useCallback(() => {
     setSubmitting(true)
     router.post(
       `/student/cbt/${exam.id}/submit`,
-      { answers },
+      { answers: answersRef.current },
       {
         onFinish: () => {
           setSubmitting(false)
+          setIsAutoSubmitting(false)
           setConfirmSubmitOpen(false)
         },
       }
     )
-  }, [exam.id, answers])
+  }, [exam.id])
 
-  // Countdown timer synced with server remaining_seconds
+  // Countdown timer synced with server remaining_seconds + random jitter (1-5s) on auto-submit
   React.useEffect(() => {
+    let jitterTimeout: ReturnType<typeof setTimeout> | null = null
+
     const timer = setInterval(() => {
       setRemainingSeconds((prev) => {
         if (prev <= 1) {
           clearInterval(timer)
-          submitExam()
+          setIsAutoSubmitting(true)
+          const jitterMs = 1000 + Math.floor(Math.random() * 4000)
+          jitterTimeout = setTimeout(() => {
+            submitExam()
+          }, jitterMs)
           return 0
         }
         return prev - 1
       })
     }, 1000)
-    return () => clearInterval(timer)
+
+    return () => {
+      clearInterval(timer)
+      if (jitterTimeout) {
+        clearTimeout(jitterTimeout)
+      }
+    }
   }, [submitExam])
 
   const formatTimer = (secs: number) => {
@@ -141,6 +160,12 @@ export default function StudentExamAttempt({ exam, attempt, questions = [] }: Pr
       }
     >
       <Head title={`Ujian: ${exam.title}`} />
+
+      {isAutoSubmitting && (
+        <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800">
+          Waktu ujian telah habis. Mengirimkan seluruh jawaban Anda secara otomatis...
+        </div>
+      )}
 
       {currentQuestion && (
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-5">

@@ -20,22 +20,6 @@ class ClassSubjectTeacher extends Model
     ];
 
     /**
-     * Get the student class for this teaching assignment.
-     */
-    public function studentClass(): BelongsTo
-    {
-        return $this->belongsTo(StudentClass::class, 'student_class_id');
-    }
-
-    /**
-     * Get the subject for this teaching assignment.
-     */
-    public function subject(): BelongsTo
-    {
-        return $this->belongsTo(Subject::class, 'subject_id');
-    }
-
-    /**
      * Get the teacher assigned.
      */
     public function teacher(): BelongsTo

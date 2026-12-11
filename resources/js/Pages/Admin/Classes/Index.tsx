@@ -344,14 +344,6 @@ export default function AdminClasses({
               </span>
             </Badge>
           )}
-          <Button
-            size="sm"
-            onClick={handleOpenCreate}
-            leftIcon={<Plus className="size-4" />}
-            className="text-xs font-semibold shadow-xs"
-          >
-            Tambah Kelas
-          </Button>
         </div>
       }
     >
@@ -570,15 +562,6 @@ export default function AdminClasses({
                               <span>Kelola</span>
                             </Button>
                           </Link>
-                          <Button
-                            size="xs"
-                            variant="outline"
-                            onClick={() => handleOpenEdit(cls)}
-                            className="text-xs gap-1"
-                          >
-                            <Pencil className="size-3" />
-                            <span>Edit</span>
-                          </Button>
                         </div>
                       </TableCell>
                     </TableRow>

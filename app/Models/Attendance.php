@@ -31,16 +31,6 @@ class Attendance extends Model
         ];
     }
 
-    public function studentClass(): BelongsTo
-    {
-        return $this->belongsTo(StudentClass::class);
-    }
-
-    public function academicYear(): BelongsTo
-    {
-        return $this->belongsTo(AcademicYear::class);
-    }
-
     public function homeroomTeacher(): BelongsTo
     {
         return $this->belongsTo(User::class, 'homeroom_teacher_id');

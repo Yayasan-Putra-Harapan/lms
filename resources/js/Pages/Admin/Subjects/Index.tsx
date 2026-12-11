@@ -172,17 +172,7 @@ export default function AdminSubjects({
   return (
     <AdminLayout
       title="Manajemen Mata Pelajaran"
-      subtitle="Pengelolaan kurikulum mata pelajaran dan distribusi penugasan guru pengampu"
-      actions={
-        <Button
-          size="sm"
-          onClick={() => setIsCreateOpen(true)}
-          leftIcon={<Plus className="size-4" />}
-          className="text-xs font-semibold shadow-xs"
-        >
-          Tambah Mata Pelajaran
-        </Button>
-      }
+      subtitle="Daftar kurikulum mata pelajaran dari Master Data (MDM) dan distribusi penugasan guru pengampu"
     >
       <Head title="Mata Pelajaran - Panel Admin" />
 
@@ -376,16 +366,6 @@ export default function AdminSubjects({
                           >
                             <Eye className="size-3" />
                             <span>Distribusi</span>
-                          </Button>
-                          <Button
-                            size="xs"
-                            variant="outline"
-                            onClick={() => handleOpenEdit(sub)}
-                            className="text-xs gap-1"
-                            title="Edit mata pelajaran"
-                          >
-                            <Pencil className="size-3" />
-                            <span>Edit</span>
                           </Button>
                         </div>
                       </TableCell>

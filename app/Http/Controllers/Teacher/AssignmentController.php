@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Assignment;
 use App\Models\AssignmentSubmission;
 use App\Models\CourseTopic;
+use App\Services\Mdm\MdmMasterDataService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,6 +16,10 @@ use Inertia\Response;
 
 class AssignmentController extends Controller
 {
+    public function __construct(
+        private readonly MdmMasterDataService $mdm,
+    ) {}
+
     /**
      * Store a new assignment inside a topic.
      */
@@ -22,7 +27,7 @@ class AssignmentController extends Controller
     {
         $user = $request->user();
 
-        if ($topic->classSubjectTeacher->teacher_id !== $user->id) {
+        if ($topic->classSubjectTeacher->teacher_id !== $user->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -65,7 +70,7 @@ class AssignmentController extends Controller
     {
         $user = $request->user();
 
-        if ($assignment->courseTopic->classSubjectTeacher->teacher_id !== $user->id) {
+        if ($assignment->courseTopic->classSubjectTeacher->teacher_id !== $user->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -99,7 +104,7 @@ class AssignmentController extends Controller
     {
         $user = $request->user();
 
-        if ($assignment->courseTopic->classSubjectTeacher->teacher_id !== $user->id) {
+        if ($assignment->courseTopic->classSubjectTeacher->teacher_id !== $user->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -121,7 +126,7 @@ class AssignmentController extends Controller
     {
         $user = $request->user();
 
-        if ($assignment->courseTopic->classSubjectTeacher->teacher_id !== $user->id) {
+        if ($assignment->courseTopic->classSubjectTeacher->teacher_id !== $user->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -148,30 +153,30 @@ class AssignmentController extends Controller
         $user = $request->user();
 
         $course = $assignment->courseTopic->classSubjectTeacher;
-        if ($course->teacher_id !== $user->id) {
+        if ($course->teacher_id !== $user->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
-        $course->load(['studentClass.school', 'subject']);
-
-        $students = $course->studentClass->students()
-            ->orderBy('name')
-            ->get(['users.id', 'users.name', 'users.identifier', 'users.email']);
+        $cls = $this->mdm->findClass($course->student_class_id);
+        $sub = $this->mdm->findSubject($course->subject_id);
+        $activeYear = $this->mdm->getActiveAcademicYear();
+        $students = $this->mdm->getClassStudents($course->student_class_id)
+            ->sortBy('name')
+            ->values();
 
         $submissions = AssignmentSubmission::where('assignment_id', $assignment->id)
-            ->with('student')
             ->get()
             ->keyBy('student_id');
 
-        $studentSubmissions = $students->map(function ($student) use ($submissions) {
-            $sub = $submissions->get($student->id);
+        $studentSubmissions = $students->map(function (array $student) use ($submissions) {
+            $sub = $submissions->get($student['id']);
 
             return [
                 'id' => $sub?->id,
-                'student_id' => $student->id,
-                'student_name' => $student->name,
-                'student_nis' => $student->identifier ?? '-',
-                'email' => $student->email,
+                'student_id' => $student['id'],
+                'student_name' => $student['name'],
+                'student_nis' => $student['identifier'] ?? '-',
+                'email' => $student['email'],
                 'is_submitted' => ! is_null($sub),
                 'file_path' => $sub?->file_path ? Storage::url($sub->file_path) : null,
                 'file_name' => $sub?->file_name,
@@ -218,9 +223,9 @@ class AssignmentController extends Controller
                 'allow_late_submission' => $assignment->allow_late_submission,
                 'course' => [
                     'id' => $course->id,
-                    'class_name' => $course->studentClass?->name,
-                    'subject_name' => $course->subject?->name,
-                    'academic_year' => $course->studentClass?->academicYear?->nama ?? '-',
+                    'class_name' => $cls['name'] ?? '-',
+                    'subject_name' => $sub['name'] ?? '-',
+                    'academic_year' => $cls['academic_year'] ?? ($activeYear['nama'] ?? '-'),
                 ],
                 'topic' => [
                     'id' => $assignment->courseTopic->id,
@@ -247,7 +252,7 @@ class AssignmentController extends Controller
         $user = $request->user();
 
         $assignment = $submission->assignment;
-        if ($assignment->courseTopic->classSubjectTeacher->teacher_id !== $user->id) {
+        if ($assignment->courseTopic->classSubjectTeacher->teacher_id !== $user->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -261,7 +266,7 @@ class AssignmentController extends Controller
             'feedback' => $validated['feedback'] ?? null,
             'status' => 'graded',
             'graded_at' => Carbon::now(),
-            'graded_by' => $user->id,
+            'graded_by' => $user->mdmTeacherId(),
         ]);
 
         return back()->with('success', 'Nilai dan evaluasi berhasil disimpan.');

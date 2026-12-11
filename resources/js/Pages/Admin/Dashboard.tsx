@@ -237,6 +237,17 @@ export default function AdminDashboard({
               </select>
             </div>
           )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => router.post("/admin/mdm-cache/refresh", {}, { preserveScroll: true })}
+            className="text-xs"
+            title="Muat ulang cache data master dari MDM"
+          >
+            <RefreshCw className="size-3.5 mr-1.5" />
+            Refresh Data MDM
+          </Button>
         </div>
       }
     >

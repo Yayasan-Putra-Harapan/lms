@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
-use App\Models\AcademicYear;
 use App\Models\Assignment;
 use App\Models\ClassSubjectTeacher;
 use App\Models\CourseTopic;
 use App\Models\LearningMaterial;
+use App\Services\Mdm\MdmMasterDataService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -16,34 +16,40 @@ use Inertia\Response;
 
 class LearningController extends Controller
 {
+    public function __construct(
+        private readonly MdmMasterDataService $mdm,
+    ) {}
+
     /**
      * Display a listing of classes & subjects taught by the teacher.
      */
     public function index(Request $request): Response
     {
         $user = $request->user();
-        $activeYear = AcademicYear::where('is_aktif', true)->first();
+        $teacherId = $user->mdmTeacherId();
+        $activeYear = $this->mdm->getActiveAcademicYear();
 
-        $courses = ClassSubjectTeacher::with([
-            'studentClass.school',
-            'subject',
-        ])
-            ->where('teacher_id', $user->id)
+        $classesMap = $this->mdm->getClasses()->keyBy('id');
+        $subjectsMap = $this->mdm->getSubjects()->keyBy('id');
+
+        $courses = ClassSubjectTeacher::where('teacher_id', $teacherId)
             ->get()
-            ->map(function (ClassSubjectTeacher $cst) {
+            ->map(function (ClassSubjectTeacher $cst) use ($classesMap, $subjectsMap) {
+                $cls = $classesMap->get($cst->student_class_id);
+                $sub = $subjectsMap->get($cst->subject_id);
                 $topicsCount = CourseTopic::where('class_subject_teacher_id', $cst->id)->count();
                 $assignmentsCount = Assignment::whereHas('courseTopic', fn ($q) => $q->where('class_subject_teacher_id', $cst->id))->count();
-                $studentsCount = $cst->studentClass ? $cst->studentClass->students()->count() : 0;
+                $studentsCount = $this->mdm->getClassStudents($cst->student_class_id)->count();
 
                 return [
                     'id' => $cst->id,
                     'class_id' => $cst->student_class_id,
-                    'class_name' => $cst->studentClass?->name ?? '-',
-                    'class_level' => $cst->studentClass?->level ?? '-',
-                    'school_name' => $cst->studentClass?->school?->nama_unit ?? '-',
+                    'class_name' => $cls['name'] ?? '-',
+                    'class_level' => $cls['level'] ?? '-',
+                    'school_name' => $cls['school_name'] ?? '-',
                     'subject_id' => $cst->subject_id,
-                    'subject_name' => $cst->subject?->name ?? '-',
-                    'subject_code' => $cst->subject?->code ?? '-',
+                    'subject_name' => $sub['name'] ?? '-',
+                    'subject_code' => $sub['code'] ?? '-',
                     'students_count' => $studentsCount,
                     'topics_count' => $topicsCount,
                     'assignments_count' => $assignmentsCount,
@@ -53,8 +59,8 @@ class LearningController extends Controller
         return Inertia::render('Teacher/Learning/Index', [
             'courses' => $courses,
             'activeAcademicYear' => $activeYear ? [
-                'nama' => $activeYear->nama,
-                'semester' => $activeYear->semester,
+                'nama' => $activeYear['nama'],
+                'semester' => $activeYear['semester'],
             ] : null,
         ]);
     }
@@ -66,14 +72,11 @@ class LearningController extends Controller
     {
         $user = $request->user();
 
-        // Verifikasi kepemilikan ruang kelas
-        if ($course->teacher_id !== $user->id) {
+        if ($course->teacher_id !== $user->mdmTeacherId()) {
             abort(403, 'Anda tidak memiliki hak akses mengelola ruang kelas mata pelajaran ini.');
         }
 
         $course->load([
-            'studentClass.school',
-            'subject',
             'topics' => function ($query) {
                 $query->with([
                     'materials',
@@ -84,9 +87,11 @@ class LearningController extends Controller
             },
         ]);
 
-        $students = $course->studentClass->students()
-            ->orderBy('name')
-            ->get(['users.id', 'users.name', 'users.identifier', 'users.email']);
+        $cls = $this->mdm->findClass($course->student_class_id);
+        $sub = $this->mdm->findSubject($course->subject_id);
+        $students = $this->mdm->getClassStudents($course->student_class_id)
+            ->sortBy('name')
+            ->values();
 
         $totalStudents = $students->count();
 
@@ -129,11 +134,11 @@ class LearningController extends Controller
         return Inertia::render('Teacher/Learning/Show', [
             'course' => [
                 'id' => $course->id,
-                'class_name' => $course->studentClass?->name,
-                'class_level' => $course->studentClass?->level,
-                'school_name' => $course->studentClass?->school?->nama_unit,
-                'subject_name' => $course->subject?->name,
-                'subject_code' => $course->subject?->code,
+                'class_name' => $cls['name'] ?? '-',
+                'class_level' => $cls['level'] ?? '-',
+                'school_name' => $cls['school_name'] ?? '-',
+                'subject_name' => $sub['name'] ?? '-',
+                'subject_code' => $sub['code'] ?? '-',
                 'total_students' => $totalStudents,
             ],
             'topics' => $topics,
@@ -148,7 +153,7 @@ class LearningController extends Controller
     {
         $user = $request->user();
 
-        if ($course->teacher_id !== $user->id) {
+        if ($course->teacher_id !== $user->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -181,7 +186,7 @@ class LearningController extends Controller
     {
         $user = $request->user();
 
-        if ($topic->classSubjectTeacher->teacher_id !== $user->id) {
+        if ($topic->classSubjectTeacher->teacher_id !== $user->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -205,7 +210,7 @@ class LearningController extends Controller
     {
         $user = $request->user();
 
-        if ($topic->classSubjectTeacher->teacher_id !== $user->id) {
+        if ($topic->classSubjectTeacher->teacher_id !== $user->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -234,7 +239,7 @@ class LearningController extends Controller
     {
         $user = $request->user();
 
-        if ($topic->classSubjectTeacher->teacher_id !== $user->id) {
+        if ($topic->classSubjectTeacher->teacher_id !== $user->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -278,7 +283,7 @@ class LearningController extends Controller
     {
         $user = $request->user();
 
-        if ($material->courseTopic->classSubjectTeacher->teacher_id !== $user->id) {
+        if ($material->courseTopic->classSubjectTeacher->teacher_id !== $user->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -316,7 +321,7 @@ class LearningController extends Controller
     {
         $user = $request->user();
 
-        if ($material->courseTopic->classSubjectTeacher->teacher_id !== $user->id) {
+        if ($material->courseTopic->classSubjectTeacher->teacher_id !== $user->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 

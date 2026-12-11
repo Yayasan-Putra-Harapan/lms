@@ -9,6 +9,7 @@ use App\Models\ExamAnswer;
 use App\Models\ExamAttempt;
 use App\Models\ExamQuestion;
 use App\Services\ExamScoringService;
+use App\Services\Mdm\MdmMasterDataService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,7 +19,10 @@ use Inertia\Response;
 
 class ExamController extends Controller
 {
-    public function __construct(public ExamScoringService $scoringService) {}
+    public function __construct(
+        public ExamScoringService $scoringService,
+        public MdmMasterDataService $mdm
+    ) {}
 
     /**
      * List available and completed exams/quizzes for the student.
@@ -26,32 +30,36 @@ class ExamController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
-        $classIds = $user->studentClasses()->pluck('student_classes.id')->all();
-        $courseIds = ClassSubjectTeacher::whereIn('student_class_id', $classIds)->pluck('id')->all();
+        $studentId = $user->mdmStudentId();
+        $classIds = $this->mdm->getStudentClasses($studentId)->pluck('id')->all();
+        $courses = ClassSubjectTeacher::whereIn('student_class_id', $classIds)->get()->keyBy('id');
+        $subjectsById = $this->mdm->getSubjects()->keyBy('id');
+        $teachersById = $this->mdm->getTeachers()->keyBy('id');
 
         $exams = Exam::query()
-            ->whereIn('class_subject_teacher_id', $courseIds)
+            ->whereIn('class_subject_teacher_id', $courses->keys()->all())
             ->where('status', 'published')
             ->with([
-                'classSubjectTeacher.subject:id,name,code',
-                'classSubjectTeacher.teacher:id,name',
-                'attempts' => fn ($q) => $q->where('student_id', $user->id),
+                'attempts' => fn ($q) => $q->where('student_id', $studentId),
             ])
             ->withCount('questions')
             ->orderByDesc('start_at')
             ->get()
-            ->map(function (Exam $exam): array {
+            ->map(function (Exam $exam) use ($courses, $subjectsById, $teachersById): array {
                 /** @var ExamAttempt|null $attempt */
                 $attempt = $exam->attempts->first();
                 $now = now();
                 $isOpen = $exam->status === 'published' && $now->between($exam->start_at, $exam->end_at);
+                $course = $courses->get($exam->class_subject_teacher_id);
+                $subject = $course ? $subjectsById->get($course->subject_id) : null;
+                $teacher = $course ? $teachersById->get($course->teacher_id) : null;
 
                 return [
                     'id' => $exam->id,
                     'title' => $exam->title,
                     'category' => $exam->category,
-                    'subject_name' => $exam->classSubjectTeacher?->subject?->name ?? '-',
-                    'teacher_name' => $exam->classSubjectTeacher?->teacher?->name ?? '-',
+                    'subject_name' => $subject['name'] ?? '-',
+                    'teacher_name' => $teacher['name'] ?? '-',
                     'formatted_schedule' => $exam->start_at?->translatedFormat('d M Y, H:i').' - '.$exam->end_at?->translatedFormat('d M Y, H:i'),
                     'duration_minutes' => $exam->duration_minutes,
                     'questions_count' => $exam->questions_count,
@@ -75,10 +83,11 @@ class ExamController extends Controller
     public function start(Request $request, Exam $exam): RedirectResponse
     {
         $user = $request->user();
-        $this->authorizeStudentAccess($user->id, $exam);
+        $studentId = $user->mdmStudentId();
+        $this->authorizeStudentAccess($studentId, $exam);
 
         $existingAttempt = ExamAttempt::where('exam_id', $exam->id)
-            ->where('student_id', $user->id)
+            ->where('student_id', $studentId)
             ->first();
 
         if ($existingAttempt) {
@@ -100,7 +109,7 @@ class ExamController extends Controller
             }
         }
 
-        $questionIds = $exam->questions()->orderBy('order')->pluck('id')->all();
+        $questionIds = $exam->cachedQuestions()->keys()->all();
         if ($exam->shuffle_questions) {
             shuffle($questionIds);
         }
@@ -111,7 +120,7 @@ class ExamController extends Controller
 
         $attempt = ExamAttempt::create([
             'exam_id' => $exam->id,
-            'student_id' => $user->id,
+            'student_id' => $studentId,
             'started_at' => $startedAt,
             'expires_at' => $expiresAt,
             'status' => 'in_progress',
@@ -135,10 +144,11 @@ class ExamController extends Controller
     public function attempt(Request $request, Exam $exam): Response|RedirectResponse
     {
         $user = $request->user();
-        $this->authorizeStudentAccess($user->id, $exam);
+        $studentId = $user->mdmStudentId();
+        $this->authorizeStudentAccess($studentId, $exam);
 
         $attempt = ExamAttempt::where('exam_id', $exam->id)
-            ->where('student_id', $user->id)
+            ->where('student_id', $studentId)
             ->firstOrFail();
 
         if ($attempt->status !== 'in_progress') {
@@ -155,8 +165,9 @@ class ExamController extends Controller
                 ->with('info', 'Waktu ujian telah habis dan jawaban Anda telah dikumpulkan otomatis.');
         }
 
-        $exam->load(['classSubjectTeacher.subject:id,name']);
-        $questionsById = $exam->questions()->get()->keyBy('id');
+        $exam->load('classSubjectTeacher');
+        $subject = $this->mdm->findSubject($exam->classSubjectTeacher?->subject_id);
+        $questionsById = $exam->cachedQuestions();
         $answersByQuestion = $attempt->answers()->get()->keyBy('exam_question_id');
 
         $orderedIds = $attempt->question_order ?? $questionsById->keys()->all();
@@ -207,7 +218,7 @@ class ExamController extends Controller
                 'title' => $exam->title,
                 'category' => $exam->category,
                 'instructions' => $exam->instructions,
-                'subject_name' => $exam->classSubjectTeacher?->subject?->name ?? '-',
+                'subject_name' => $subject['name'] ?? '-',
                 'duration_minutes' => $exam->duration_minutes,
             ],
             'attempt' => [
@@ -226,7 +237,7 @@ class ExamController extends Controller
     {
         $user = $request->user();
         $attempt = ExamAttempt::where('exam_id', $exam->id)
-            ->where('student_id', $user->id)
+            ->where('student_id', $user->mdmStudentId())
             ->firstOrFail();
 
         if ($attempt->status !== 'in_progress' || now()->gt($attempt->expires_at->copy()->addSeconds(15))) {
@@ -234,11 +245,15 @@ class ExamController extends Controller
         }
 
         $validated = $request->validate([
-            'exam_question_id' => ['required', 'integer', 'exists:exam_questions,id'],
+            'exam_question_id' => ['required', 'integer'],
             'selected_option_ids' => ['nullable', 'array'],
             'selected_option_ids.*' => ['integer'],
             'answer_text' => ['nullable', 'string', 'max:20000'],
         ]);
+
+        if (! $exam->cachedQuestions()->has((int) $validated['exam_question_id'])) {
+            return response()->json(['message' => 'Soal tidak valid untuk sesi ujian ini.'], 422);
+        }
 
         ExamAnswer::updateOrCreate(
             [
@@ -261,7 +276,7 @@ class ExamController extends Controller
     {
         $user = $request->user();
         $attempt = ExamAttempt::where('exam_id', $exam->id)
-            ->where('student_id', $user->id)
+            ->where('student_id', $user->mdmStudentId())
             ->firstOrFail();
 
         if ($attempt->status !== 'in_progress') {
@@ -294,10 +309,8 @@ class ExamController extends Controller
 
     protected function authorizeStudentAccess(int $studentId, Exam $exam): void
     {
-        $isEnrolled = $exam->classSubjectTeacher->studentClass
-            ->students()
-            ->where('users.id', $studentId)
-            ->exists();
+        $isEnrolled = $this->mdm->getStudentClasses($studentId)
+            ->contains('id', $exam->classSubjectTeacher->student_class_id);
 
         if (! $isEnrolled) {
             abort(403, 'Anda tidak terdaftar di kelas untuk ujian ini.');

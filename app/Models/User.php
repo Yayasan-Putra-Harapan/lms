@@ -17,7 +17,6 @@ use Illuminate\Notifications\Notifiable;
     'username',
     'email',
     'password',
-    'mdm_id',
     'mdm_karyawan_id',
     'mdm_siswa_id',
     'mdm_orang_tua_id',
@@ -27,7 +26,6 @@ use Illuminate\Notifications\Notifiable;
     'identifier',
     'is_aktif',
     'foto_url',
-    'mdm_synced_at',
 ])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
@@ -48,7 +46,6 @@ class User extends Authenticatable
             'role' => UserRole::class,
             'available_roles' => 'array',
             'is_aktif' => 'boolean',
-            'mdm_synced_at' => 'datetime',
         ];
     }
 
@@ -109,20 +106,20 @@ class User extends Authenticatable
         return $this->activeRole() === UserRole::Student;
     }
 
-    public function school()
+    /**
+     * Resolve the MDM Karyawan ID for teacher operational records (falling back to local ID for dev/tests).
+     */
+    public function mdmTeacherId(): int
     {
-        return $this->belongsTo(School::class);
+        return (int) ($this->mdm_karyawan_id ?? $this->id);
     }
 
-    public function studentClasses()
+    /**
+     * Resolve the MDM Siswa ID for student operational records (falling back to local ID for dev/tests).
+     */
+    public function mdmStudentId(): int
     {
-        return $this->belongsToMany(StudentClass::class, 'class_student', 'student_id', 'student_class_id')
-            ->withTimestamps();
-    }
-
-    public function homeroomClass()
-    {
-        return $this->hasOne(StudentClass::class, 'homeroom_teacher_id');
+        return (int) ($this->mdm_siswa_id ?? $this->id);
     }
 
     public function attendanceRecords()
@@ -133,15 +130,5 @@ class User extends Authenticatable
     public function teachingAssignments()
     {
         return $this->hasMany(ClassSubjectTeacher::class, 'teacher_id');
-    }
-
-    public function teacherProfile()
-    {
-        return $this->hasOne(TeacherProfile::class);
-    }
-
-    public function studentProfile()
-    {
-        return $this->hasOne(StudentProfile::class);
     }
 }

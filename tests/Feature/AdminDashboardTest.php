@@ -3,25 +3,36 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
-use App\Models\School;
+use App\Models\ClassSubjectTeacher;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Concerns\MocksMdmMasterData;
 use Tests\TestCase;
 
 class AdminDashboardTest extends TestCase
 {
+    use MocksMdmMasterData;
     use RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed();
+        $this->mockMdmMasterData();
     }
 
     public function test_yayasan_admin_can_access_dashboard_with_all_schools_overview(): void
     {
-        $adminYayasan = User::where('email', 'admin.yayasan@putraharapan.sch.id')->firstOrFail();
+        $adminYayasan = User::factory()->create([
+            'role' => UserRole::YayasanAdmin,
+            'email' => 'admin.yayasan@putraharapan.sch.id',
+        ]);
+
+        ClassSubjectTeacher::create([
+            'student_class_id' => 300,
+            'subject_id' => 10,
+            'teacher_id' => 100,
+        ]);
 
         $response = $this->actingAs($adminYayasan)->get('/admin/dashboard');
 
@@ -29,34 +40,40 @@ class AdminDashboardTest extends TestCase
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Admin/Dashboard')
             ->where('isYayasanAdmin', true)
-            ->where('stats.total_schools', 7)
-            ->has('schools', 7)
-            ->has('teachers')
-            ->has('recentClasses')
+            ->where('stats.total_schools', 2)
+            ->has('schools', 2)
+            ->has('teachers', 2)
+            ->has('recentClasses', 2)
             ->where('selectedSchoolId', null)
         );
     }
 
     public function test_yayasan_admin_can_filter_dashboard_by_specific_school(): void
     {
-        $adminYayasan = User::where('email', 'admin.yayasan@putraharapan.sch.id')->firstOrFail();
-        $smp = School::where('kode_unit', 'SMP-01')->firstOrFail();
+        $adminYayasan = User::factory()->create([
+            'role' => UserRole::YayasanAdmin,
+            'email' => 'admin.yayasan@putraharapan.sch.id',
+        ]);
 
-        $response = $this->actingAs($adminYayasan)->get('/admin/dashboard?school_id='.$smp->id);
+        $response = $this->actingAs($adminYayasan)->get('/admin/dashboard?school_id=2');
 
         $response->assertStatus(200);
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Admin/Dashboard')
             ->where('isYayasanAdmin', true)
-            ->where('selectedSchoolId', $smp->id)
-            ->has('schools', 7) // All 7 schools still present for comparison matrix
-            ->where('recentClasses.0.school_name', 'SMP Reguler Putra Harapan')
+            ->where('selectedSchoolId', 2)
+            ->has('schools', 2)
+            ->where('recentClasses.0.school_name', 'SMP Putra Harapan')
         );
     }
 
     public function test_school_admin_can_only_access_their_own_school_dashboard(): void
     {
-        $adminSmp = User::where('email', 'admin.smp@putraharapan.sch.id')->firstOrFail();
+        $adminSmp = User::factory()->create([
+            'role' => UserRole::SchoolAdmin,
+            'school_id' => 2,
+            'email' => 'admin.smp@putraharapan.sch.id',
+        ]);
 
         $response = $this->actingAs($adminSmp)->get('/admin/dashboard');
 
@@ -70,6 +87,18 @@ class AdminDashboardTest extends TestCase
         );
     }
 
+    public function test_admin_can_refresh_mdm_cache(): void
+    {
+        $adminYayasan = User::factory()->create([
+            'role' => UserRole::YayasanAdmin,
+        ]);
+
+        $response = $this->actingAs($adminYayasan)->post('/admin/mdm-cache/refresh');
+
+        $response->assertRedirect();
+        $response->assertSessionHas('success');
+    }
+
     public function test_unauthenticated_user_cannot_access_admin_dashboard(): void
     {
         $response = $this->get('/admin/dashboard');
@@ -79,7 +108,9 @@ class AdminDashboardTest extends TestCase
 
     public function test_teacher_cannot_access_admin_dashboard(): void
     {
-        $teacher = User::where('role', UserRole::Teacher)->firstOrFail();
+        $teacher = User::factory()->create([
+            'role' => UserRole::Teacher,
+        ]);
 
         $response = $this->actingAs($teacher)->get('/admin/dashboard');
 

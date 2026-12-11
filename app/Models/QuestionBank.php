@@ -25,16 +25,6 @@ class QuestionBank extends Model
         return $this->belongsTo(User::class, 'teacher_id');
     }
 
-    public function subject(): BelongsTo
-    {
-        return $this->belongsTo(Subject::class, 'subject_id');
-    }
-
-    public function school(): BelongsTo
-    {
-        return $this->belongsTo(School::class, 'school_id');
-    }
-
     public function questions(): HasMany
     {
         return $this->hasMany(Question::class);

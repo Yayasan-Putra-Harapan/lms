@@ -17,70 +17,47 @@ class AuthenticationTest extends TestCase
         $response->assertStatus(200);
     }
 
-    public function test_admin_can_authenticate_and_is_redirected_to_admin_dashboard(): void
+    public function test_unauthenticated_user_is_redirected_to_login(): void
+    {
+        $response = $this->get('/admin/dashboard');
+
+        $response->assertRedirect(route('login'));
+    }
+
+    public function test_admin_is_redirected_to_admin_dashboard_from_home(): void
     {
         $admin = User::factory()->create([
             'email' => 'admin.yayasan@putraharapan.sch.id',
             'role' => 'yayasan_admin',
-            'password' => bcrypt('password'),
         ]);
 
-        $response = $this->post('/login', [
-            'login' => 'admin.yayasan@putraharapan.sch.id',
-            'password' => 'password',
-        ]);
+        $response = $this->actingAs($admin)->get('/');
 
-        $this->assertAuthenticatedAs($admin);
         $response->assertRedirect(route('admin.dashboard'));
     }
 
-    public function test_teacher_can_authenticate_and_is_redirected_to_teacher_dashboard(): void
+    public function test_teacher_is_redirected_to_teacher_dashboard_from_home(): void
     {
         $teacher = User::factory()->create([
             'email' => 'guru@putraharapan.sch.id',
             'role' => 'teacher',
-            'password' => bcrypt('password'),
         ]);
 
-        $response = $this->post('/login', [
-            'login' => 'guru@putraharapan.sch.id',
-            'password' => 'password',
-        ]);
+        $response = $this->actingAs($teacher)->get('/');
 
-        $this->assertAuthenticatedAs($teacher);
         $response->assertRedirect(route('teacher.dashboard'));
     }
 
-    public function test_student_can_authenticate_with_identifier_and_is_redirected_to_student_dashboard(): void
+    public function test_student_is_redirected_to_student_dashboard_from_home(): void
     {
         $student = User::factory()->create([
             'identifier' => '0071234501',
             'role' => 'student',
-            'password' => bcrypt('password'),
         ]);
 
-        $response = $this->post('/login', [
-            'login' => '0071234501',
-            'password' => 'password',
-        ]);
+        $response = $this->actingAs($student)->get('/');
 
-        $this->assertAuthenticatedAs($student);
         $response->assertRedirect(route('student.dashboard'));
-    }
-
-    public function test_users_can_not_authenticate_with_invalid_password(): void
-    {
-        $user = User::factory()->create([
-            'email' => 'user@example.com',
-            'password' => bcrypt('password'),
-        ]);
-
-        $this->post('/login', [
-            'login' => $user->email,
-            'password' => 'wrong-password',
-        ]);
-
-        $this->assertGuest();
     }
 
     public function test_student_is_redirected_when_attempting_to_access_admin_dashboard(): void

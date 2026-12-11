@@ -334,14 +334,6 @@ export default function AdminTeachers({
               </span>
             </Badge>
           )}
-          <Button
-            size="sm"
-            onClick={() => setIsCreateOpen(true)}
-            leftIcon={<Plus className="size-4" />}
-            className="text-xs font-semibold shadow-xs"
-          >
-            Tambah Guru
-          </Button>
         </div>
       }
     >
@@ -582,16 +574,6 @@ export default function AdminTeachers({
                           >
                             <Eye className="size-3" />
                             Rincian
-                          </Button>
-                          <Button
-                            size="xs"
-                            variant="default"
-                            onClick={() => handleOpenEdit(teacher)}
-                            className="text-xs gap-1"
-                            title="Edit data dan tanggung jawab"
-                          >
-                            <Pencil className="size-3" />
-                            Edit
                           </Button>
                         </div>
                       </TableCell>

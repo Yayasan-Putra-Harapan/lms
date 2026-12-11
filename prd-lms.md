@@ -50,14 +50,14 @@ Admin yayasan memiliki akses lintas seluruh sekolah, termasuk dashboard perbandi
 
 ## 5. Kebutuhan Fungsional per Modul
 
-### 5.1 Integrasi Data Induk (Sinkronisasi dengan Sistem MDM)
-Data pengguna (siswa dan guru), rombel/kelas, mata pelajaran, dan tahun ajaran bersumber dari sistem Master Data Management (MDM) yang dikembangkan oleh mahasiswa lain dalam proyek yayasan yang sama. LMS ini tidak membangun ulang manajemen data tersebut, melainkan menyinkronkannya ke basis data lokal agar modul-modul LMS, khususnya Modul CBT, tetap dapat beroperasi secara andal tanpa bergantung pada ketersediaan sistem MDM secara real-time.
+### 5.1 Integrasi SSO & Data Induk (Sistem MDM)
+Autentikasi pengguna terpusat melalui portal **SSO OpenID Connect Yayasan** (`https://sso.putraharapan.my.id`), sedangkan data induk (unit sekolah, tahun ajaran, guru/karyawan, siswa, rombel/kelas, anggota kelas, dan mata pelajaran) bersumber langsung dari REST API sistem **Master Data Management (MDM)** dengan mekanisme *server-side caching* (`MdmMasterDataService`, TTL dapat dikonfigurasi dengan default 15 menit) tanpa tabel replika lokal.
 
-- **FR-I.1**: Sistem melakukan sinkronisasi data pengguna (siswa dan guru), rombel/kelas, mata pelajaran, dan tahun ajaran dari API sistem MDM ke basis data lokal LMS secara berkala (terjadwal) atau melalui webhook apabila tersedia.
-- **FR-I.2**: Sistem menyimpan salinan data tersebut secara lokal sebagai referensi bagi seluruh modul LMS, termasuk Manajemen Presensi, Manajemen Bank Soal Induk, Kalkulasi Nilai Akhir, dan Modul CBT.
-- **FR-I.3**: Sistem menyediakan mekanisme autentikasi yang memverifikasi identitas pengguna berdasarkan data yang telah disinkronkan, sehingga satu akun dapat dipakai mengakses seluruh modul LMS.
-- **FR-I.4**: Sistem menerapkan isolasi data antar sekolah (multi-tenant) berdasarkan data sekolah yang disinkronkan dari MDM, sehingga admin sekolah hanya dapat melihat data pada sekolahnya sendiri, sementara Admin Yayasan memiliki visibilitas lintas seluruh sekolah.
-- **FR-I.5**: Sistem mencatat waktu sinkronisasi terakhir dan menyediakan mekanisme sinkronisasi ulang secara manual apabila diperlukan, untuk mengantisipasi keterlambatan atau kegagalan sinkronisasi otomatis.
+- **FR-I.1**: Sistem melakukan autentikasi terpusat via SSO OIDC (`/oauth/authorize`, `/auth/callback`, verifikasi `id_token` RS256 via JWKS, serta *RP-Initiated Logout*) dengan *auto-provisioning* akun ke tabel `users` LMS berdasarkan `sso_sub` dan ID MDM (`mdm_karyawan_id` / `mdm_siswa_id`).
+- **FR-I.2**: Sistem mendukung pengguna rangkap jabatan (*multi-role*, misalnya Kepala Sekolah merangkap Guru) melalui fitur **Switch Role** di header LMS.
+- **FR-I.3**: Sistem mengambil data master nontransaksional (unit sekolah, tahun ajaran, mata pelajaran, guru, siswa, rombel, dan anggota rombel) langsung dari REST API MDM secara *read-only* dan menyimpannya sementara di cache server agar beban API MDM ringan dan performa tetap cepat.
+- **FR-I.4**: Sistem menerapkan isolasi data per unit sekolah (`school_id` / `unit_id`) sehingga Admin Sekolah hanya melihat data pada unitnya, sementara Admin Yayasan memiliki visibilitas lintas seluruh unit aktif.
+- **FR-I.5**: Sistem menyediakan tombol **Refresh Data MDM** pada panel Admin untuk mengosongkan cache secara manual apabila terdapat perubahan data mendadak di MDM, serta tetap mengelola **plotting guru pengampu mata pelajaran per kelas** (`class_subject_teacher`) di LMS.
 
 ### 5.2 Manajemen Presensi
 - **FR-P.1**: Sistem mencatat presensi harian per kelas, dilakukan setiap pagi oleh guru atau wali kelas.
@@ -130,16 +130,13 @@ Modul ini merupakan objek penelitian utama Tugas Akhir. Seluruh kebutuhan fungsi
 - Deteksi perilaku mencurigakan menggunakan ambang batas independen per sinyal (bukan skor komposit berbobot); setiap sinyal yang melewati ambang batasnya ditandai terpisah, dan guru yang menilai gabungan konteksnya secara manual.
 - LMS diasumsikan hanya digunakan oleh jenjang SMP dan SMA dari total enam sekolah di bawah yayasan (PG, TK, SD, SMP, SMA, dan Boarding); jenjang lain tetap didaftarkan dalam skema data namun berstatus tidak aktif, untuk mengantisipasi perluasan penggunaan di masa depan tanpa perlu perubahan struktur data.
 
-## 8. Arsitektur Teknis (Awal)
-- **Backend**: Laravel dengan basis data MySQL, digunakan sebagai satu backend terpadu untuk seluruh modul.
-- **Frontend**: React 19 dengan TypeScript, Tailwind CSS, dan shadcn/ui, dijalankan melalui Inertia sebagai satu kesatuan project dengan backend Laravel (bukan project frontend terpisah yang memanggil REST API internal). Pola ini dipakai konsisten di seluruh modul, bukan hanya Modul CBT.
-- **Integrasi Data Induk**: LMS mengonsumsi REST API sistem MDM untuk data pengguna, rombel/kelas, mata pelajaran, dan tahun ajaran, kemudian menyinkronkannya secara berkala (atau via webhook bila tersedia) ke basis data lokal LMS. Modul-modul LMS beroperasi terhadap salinan lokal ini, bukan memanggil API MDM secara langsung tiap kali dibutuhkan, agar tidak bergantung pada ketersediaan sistem MDM secara real-time.
-- **Realtime/Broadcasting**: Laravel Reverb untuk WebSocket, digunakan khusus untuk Dashboard Monitoring pada Modul CBT.
-- **Arsitektur Data**: direkomendasikan pola multi-tenant (basis data bersama dengan penanda tenant per sekolah), sehingga admin yayasan dapat melakukan agregasi lintas sekolah tanpa duplikasi basis data.
-- **Autentikasi**: satu sistem login terpadu untuk seluruh modul LMS, memverifikasi identitas berdasarkan data pengguna yang telah disinkronkan dari MDM.
-- **Penyimpanan Sisi Klien**: IndexedDB/Local Storage, digunakan khusus untuk mekanisme state recovery pada Modul CBT.
-
-Rincian arsitektur ini masih bersifat awal dan akan diperbarui begitu detail teknis dari tim proyek yayasan, termasuk kontrak API sistem MDM, dikonfirmasi lebih lanjut.
+## 8. Arsitektur Teknis
+- **Backend**: Laravel 12 dengan basis data MySQL, digunakan sebagai satu backend terpadu untuk seluruh modul transaksional LMS (pembelajaran, presensi, bank soal, CBT, dan nilai) dengan pengindeksan pada tabel panas (`exam_attempts`, `exam_questions`, `attendance_records`, `class_subject_teacher`, `assignment_submissions`).
+- **Frontend**: React 19 dengan TypeScript, Tailwind CSS, dan shadcn/ui, dijalankan melalui Inertia sebagai satu kesatuan project dengan backend Laravel.
+- **Autentikasi & Multi-Role**: Terintegrasi dengan SSO OpenID Connect Yayasan (`sso.putraharapan.my.id`) dengan verifikasi JWKS dan dukungan *multi-role switcher*.
+- **Integrasi Data Induk (Tanpa Local Replica)**: LMS mengonsumsi REST API sistem MDM secara *read-only* melalui `MdmMasterDataService` dengan *server-side cache* (TTL default 15 menit + *versioned cache invalidation* melalui tombol Refresh Data MDM). Tabel transaksional LMS menyimpan ID referensi MDM secara langsung tanpa tabel replika lokal.
+- **Optimasi CBT Serentak**: Paket soal ujian (`exam_questions`) di-cache per `exam_id` dengan invalidasi otomatis saat guru mengubah soal, serta *auto-submit* di sisi klien menggunakan *random jitter* (1–5 detik) untuk mencegah lonjakan trafik serentak (*thundering herd*).
+- **Realtime/Broadcasting & Penyimpanan Sisi Klien (Fase Lanjutan CBT)**: Laravel Reverb (WebSocket) untuk Dashboard Monitoring Pengawas dan `IndexedDB`/`LocalStorage` untuk mekanisme *state recovery* pada Modul CBT.
 
 ## 9. Skema Data Utama
 

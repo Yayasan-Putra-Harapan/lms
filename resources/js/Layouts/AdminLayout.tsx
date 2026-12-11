@@ -60,12 +60,6 @@ export function AdminLayout({
       icon: CalendarCheck,
     },
     {
-      title: "Sinkronisasi MDM",
-      href: "/admin/mdm-sync",
-      icon: RefreshCw,
-      badge: "MDM",
-    },
-    {
       title: "Modul CBT & Bank Soal",
       href: "#",
       icon: ClipboardList,

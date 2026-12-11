@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 class Exam extends Model
 {
@@ -53,11 +55,6 @@ class Exam extends Model
         return $this->belongsTo(CourseTopic::class);
     }
 
-    public function academicYear(): BelongsTo
-    {
-        return $this->belongsTo(AcademicYear::class);
-    }
-
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
@@ -71,5 +68,29 @@ class Exam extends Model
     public function attempts(): HasMany
     {
         return $this->hasMany(ExamAttempt::class);
+    }
+
+    public static function questionsCacheKey(int $examId): string
+    {
+        return "exam:{$examId}:questions";
+    }
+
+    /**
+     * Get cached exam questions keyed by ID for fast CBT delivery.
+     *
+     * @return Collection<int, ExamQuestion>
+     */
+    public function cachedQuestions(): Collection
+    {
+        return Cache::remember(
+            self::questionsCacheKey($this->id),
+            now()->addHours(6),
+            fn (): Collection => $this->questions()->get()->keyBy('id')
+        );
+    }
+
+    public static function clearQuestionsCache(int $examId): void
+    {
+        Cache::forget(self::questionsCacheKey($examId));
     }
 }

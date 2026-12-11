@@ -320,16 +320,6 @@ export default function AdminClassShow({
               searchValue={studentSearch}
               onSearchChange={setStudentSearch}
               searchPlaceholder="Cari nama, NISN, atau email siswa..."
-              rightActions={
-                <Button
-                  size="xs"
-                  onClick={() => setIsAddStudentOpen(true)}
-                  leftIcon={<Plus className="size-3.5" />}
-                  className="font-medium text-xs"
-                >
-                  Tambah Siswa ke Rombel
-                </Button>
-              }
             />
 
             <div className="overflow-x-auto">
@@ -340,16 +330,15 @@ export default function AdminClassShow({
                     <TableHead>Nama Peserta Didik</TableHead>
                     <TableHead className="w-36">NISN / Identitas</TableHead>
                     <TableHead>Email Akun</TableHead>
-                    <TableHead className="w-24 text-right">Aksi</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {studentPagination.paginatedItems.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={5} className="text-center py-8 text-xs text-muted-foreground">
+                      <TableCell colSpan={4} className="text-center py-8 text-xs text-muted-foreground">
                         {studentSearch
                           ? `Tidak ditemukan siswa dengan kata kunci "${studentSearch}".`
-                          : "Belum ada siswa yang terdaftar di rombel ini."}
+                          : "Belum ada siswa yang terdaftar di rombel ini pada MDM."}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -366,17 +355,6 @@ export default function AdminClassShow({
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground">
                           {s.email}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveStudent(s.id, s.name)}
-                            className="text-xs text-destructive hover:underline font-medium inline-flex items-center gap-1 cursor-pointer"
-                            title="Keluarkan dari kelas"
-                          >
-                            <Trash2 className="size-3" />
-                            Keluarkan
-                          </button>
                         </TableCell>
                       </TableRow>
                     ))

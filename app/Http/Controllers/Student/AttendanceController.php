@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Student;
 
 use App\Enums\AttendanceStatus;
 use App\Http\Controllers\Controller;
-use App\Models\AcademicYear;
 use App\Models\AttendanceRecord;
+use App\Services\Mdm\MdmMasterDataService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -13,18 +13,18 @@ use Inertia\Response;
 
 class AttendanceController extends Controller
 {
+    public function __construct(public MdmMasterDataService $mdm) {}
+
     /**
      * Display the student's personal attendance summary and history.
      */
     public function index(Request $request): Response
     {
         $user = $request->user();
-        $activeYear = AcademicYear::where('is_aktif', true)->first();
+        $studentId = $user->mdmStudentId();
+        $activeYear = $this->mdm->getActiveAcademicYear();
 
-        // Ambil kelas aktif siswa beserta wali kelasnya
-        $studentClass = $user->studentClasses()
-            ->with(['school', 'homeroomTeacher'])
-            ->first();
+        $studentClass = $this->mdm->getStudentClasses($studentId, $activeYear['id'] ?? null)->first();
 
         if (! $studentClass) {
             return Inertia::render('Student/Attendance/Index', [
@@ -40,16 +40,17 @@ class AttendanceController extends Controller
                 ],
                 'records' => [],
                 'activeAcademicYear' => $activeYear ? [
-                    'nama' => $activeYear->nama,
-                    'semester' => $activeYear->semester,
+                    'nama' => $activeYear['nama'],
+                    'semester' => $activeYear['semester'],
                 ] : null,
             ]);
         }
 
-        // Ambil seluruh catatan presensi siswa di kelas ini
-        $records = AttendanceRecord::with(['attendance.homeroomTeacher'])
-            ->where('student_id', $user->id)
-            ->whereHas('attendance', fn ($q) => $q->where('student_class_id', $studentClass->id))
+        $teachersById = $this->mdm->getTeachers()->keyBy('id');
+
+        $records = AttendanceRecord::with('attendance')
+            ->where('student_id', $studentId)
+            ->whereHas('attendance', fn ($q) => $q->where('student_class_id', $studentClass['id']))
             ->get()
             ->sortByDesc(fn ($rec) => $rec->attendance->date);
 
@@ -61,9 +62,10 @@ class AttendanceController extends Controller
 
         $percentage = $totalSessions > 0 ? round(($presentCount / $totalSessions) * 100) : 100;
 
-        $formattedRecords = $records->map(function (AttendanceRecord $rec) {
+        $formattedRecords = $records->map(function (AttendanceRecord $rec) use ($teachersById): array {
             $att = $rec->attendance;
             $statusEnum = $rec->status instanceof AttendanceStatus ? $rec->status : AttendanceStatus::tryFrom($rec->status);
+            $teacher = $teachersById->get($att->teacher_id);
 
             return [
                 'id' => $rec->id,
@@ -73,18 +75,18 @@ class AttendanceController extends Controller
                 'status_label' => $statusEnum?->label() ?? ucfirst((string) $rec->status),
                 'status_badge' => $statusEnum?->badgeVariant() ?? 'default',
                 'notes' => $rec->notes ?: ($att->notes ?: '-'),
-                'recorded_by' => $att->homeroomTeacher?->name ?? 'Wali Kelas',
+                'recorded_by' => $teacher['name'] ?? 'Wali Kelas',
             ];
         })->values();
 
         return Inertia::render('Student/Attendance/Index', [
             'hasEnrollment' => true,
             'studentClass' => [
-                'id' => $studentClass->id,
-                'name' => $studentClass->name,
-                'level' => $studentClass->level,
-                'school_name' => $studentClass->school?->nama_unit,
-                'homeroom_teacher' => $studentClass->homeroomTeacher?->name ?? 'Belum Ditentukan',
+                'id' => $studentClass['id'],
+                'name' => $studentClass['name'],
+                'level' => $studentClass['level'],
+                'school_name' => $studentClass['school_name'] ?? null,
+                'homeroom_teacher' => $studentClass['homeroom_teacher_name'] ?? 'Belum Ditentukan',
             ],
             'summary' => [
                 'total_sessions' => $totalSessions,
@@ -96,8 +98,8 @@ class AttendanceController extends Controller
             ],
             'records' => $formattedRecords,
             'activeAcademicYear' => $activeYear ? [
-                'nama' => $activeYear->nama,
-                'semester' => $activeYear->semester,
+                'nama' => $activeYear['nama'],
+                'semester' => $activeYear['semester'],
             ] : null,
         ]);
     }

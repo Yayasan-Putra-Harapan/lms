@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Mdm\MdmMasterDataService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -36,6 +37,9 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+        $school = ($user && $user->school_id)
+            ? app(MdmMasterDataService::class)->findUnit((int) $user->school_id)
+            : null;
 
         return [
             ...parent::share($request),
@@ -48,12 +52,12 @@ class HandleInertiaRequests extends Middleware
                     'available_roles' => $user->availableLmsRoles(),
                     'identifier' => $user->identifier,
                     'school_id' => $user->school_id,
-                    'school_name' => $user->school?->nama_unit,
-                    'school' => $user->school ? [
-                        'id' => $user->school->id,
-                        'nama_unit' => $user->school->nama_unit,
-                        'jenjang' => $user->school->jenjang,
-                        'kode_unit' => $user->school->kode_unit,
+                    'school_name' => $school['nama_unit'] ?? null,
+                    'school' => $school ? [
+                        'id' => $school['id'],
+                        'nama_unit' => $school['nama_unit'],
+                        'jenjang' => $school['jenjang'],
+                        'kode_unit' => $school['kode_unit'],
                     ] : null,
                 ] : null,
             ],

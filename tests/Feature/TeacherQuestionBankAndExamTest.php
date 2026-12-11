@@ -2,26 +2,25 @@
 
 namespace Tests\Feature;
 
-use App\Models\AcademicYear;
 use App\Models\ClassSubjectTeacher;
 use App\Models\Exam;
 use App\Models\ExamAnswer;
 use App\Models\ExamAttempt;
 use App\Models\Question;
 use App\Models\QuestionBank;
-use App\Models\School;
-use App\Models\StudentClass;
-use App\Models\Subject;
 use App\Models\User;
 use App\Services\QuestionImportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\MocksMdmMasterData;
 use Tests\TestCase;
 use ZipArchive;
 
 class TeacherQuestionBankAndExamTest extends TestCase
 {
+    use MocksMdmMasterData;
     use RefreshDatabase;
 
     protected User $teacher;
@@ -30,73 +29,44 @@ class TeacherQuestionBankAndExamTest extends TestCase
 
     protected User $student;
 
-    protected School $school;
-
-    protected Subject $subject;
+    protected int $subjectId = 10;
 
     protected ClassSubjectTeacher $course;
 
     protected function setUp(): void
     {
         parent::setUp();
-
-        $this->school = School::create([
-            'kode_unit' => 'SMP-01',
-            'nama_unit' => 'SMP Putra Harapan',
-            'jenjang' => 'SMP',
-            'is_aktif' => true,
-        ]);
-
-        $academicYear = AcademicYear::create([
-            'kode' => '2026/2027-GNJ',
-            'nama' => '2026/2027 Ganjil',
-            'semester' => 'Ganjil',
-            'tanggal_mulai' => '2026-07-01',
-            'tanggal_selesai' => '2026-12-31',
-            'is_aktif' => true,
-        ]);
+        $this->mockMdmMasterData();
 
         $this->teacher = User::factory()->create([
-            'name' => 'Guru Matematika',
+            'name' => 'Budi Santoso, S.Pd',
             'email' => 'guru.mtk@putraharapan.sch.id',
             'role' => 'teacher',
-            'school_id' => $this->school->id,
+            'school_id' => 2,
+            'mdm_karyawan_id' => 100,
         ]);
 
         $this->otherTeacher = User::factory()->create([
-            'name' => 'Guru Lain',
+            'name' => 'Siti Aminah, S.Pd',
             'email' => 'guru.lain@putraharapan.sch.id',
             'role' => 'teacher',
-            'school_id' => $this->school->id,
+            'school_id' => 1,
+            'mdm_karyawan_id' => 101,
         ]);
 
         $this->student = User::factory()->create([
-            'name' => 'Siswa Kelas 7A',
+            'name' => 'Andi Pratama',
             'email' => 'siswa.7a@putraharapan.sch.id',
             'role' => 'student',
             'identifier' => 'NIS1001',
-            'school_id' => $this->school->id,
-        ]);
-
-        $studentClass = StudentClass::create([
-            'name' => 'Kelas 7-A',
-            'level' => '7',
-            'school_id' => $this->school->id,
-            'academic_year_id' => $academicYear->id,
-            'homeroom_teacher_id' => $this->teacher->id,
-        ]);
-        $studentClass->students()->attach($this->student->id);
-
-        $this->subject = Subject::create([
-            'name' => 'Matematika',
-            'code' => 'MTK-7',
-            'school_id' => $this->school->id,
+            'school_id' => 2,
+            'mdm_siswa_id' => 200,
         ]);
 
         $this->course = ClassSubjectTeacher::create([
-            'student_class_id' => $studentClass->id,
-            'subject_id' => $this->subject->id,
-            'teacher_id' => $this->teacher->id,
+            'student_class_id' => 300,
+            'subject_id' => $this->subjectId,
+            'teacher_id' => 100,
         ]);
     }
 
@@ -107,7 +77,7 @@ class TeacherQuestionBankAndExamTest extends TestCase
         // 1. Create Question Bank
         $response = $this->actingAs($this->teacher)->post(route('teacher.question-bank.store'), [
             'title' => 'Bank Soal Aljabar',
-            'subject_id' => $this->subject->id,
+            'subject_id' => $this->subjectId,
             'level' => '7',
             'description' => 'Kumpulan soal aljabar',
         ]);
@@ -181,9 +151,9 @@ class TeacherQuestionBankAndExamTest extends TestCase
     public function test_teacher_can_download_template_and_import_csv_and_xlsx_questions(): void
     {
         $bank = QuestionBank::create([
-            'teacher_id' => $this->teacher->id,
-            'subject_id' => $this->subject->id,
-            'school_id' => $this->school->id,
+            'teacher_id' => $this->teacher->mdmTeacherId(),
+            'subject_id' => $this->subjectId,
+            'school_id' => 2,
             'level' => '7',
             'title' => 'Bank Impor',
         ]);
@@ -243,9 +213,9 @@ class TeacherQuestionBankAndExamTest extends TestCase
     public function test_exam_snapshot_auto_grading_and_teacher_essay_grading_flow(): void
     {
         $bank = QuestionBank::create([
-            'teacher_id' => $this->teacher->id,
-            'subject_id' => $this->subject->id,
-            'school_id' => $this->school->id,
+            'teacher_id' => $this->teacher->mdmTeacherId(),
+            'subject_id' => $this->subjectId,
+            'school_id' => 2,
             'level' => '7',
             'title' => 'Bank UTS',
         ]);
@@ -343,7 +313,7 @@ class TeacherQuestionBankAndExamTest extends TestCase
             'token' => $exam->token,
         ])->assertRedirect(route('student.cbt.attempt', $exam->id));
 
-        $attempt = ExamAttempt::where('exam_id', $exam->id)->where('student_id', $this->student->id)->firstOrFail();
+        $attempt = ExamAttempt::where('exam_id', $exam->id)->where('student_id', $this->student->mdmStudentId())->firstOrFail();
         $eqMc = $exam->questions()->where('type', 'multiple_choice')->firstOrFail();
         $eqSa = $exam->questions()->where('type', 'short_answer')->firstOrFail();
         $eqEssay = $exam->questions()->where('type', 'essay')->firstOrFail();
@@ -411,9 +381,9 @@ class TeacherQuestionBankAndExamTest extends TestCase
         Storage::fake('public');
 
         $bank = QuestionBank::create([
-            'teacher_id' => $this->teacher->id,
-            'subject_id' => $this->subject->id,
-            'school_id' => $this->school->id,
+            'teacher_id' => $this->teacher->mdmTeacherId(),
+            'subject_id' => $this->subjectId,
+            'school_id' => 2,
             'level' => '7',
             'title' => 'Bank Lama',
         ]);
@@ -426,7 +396,7 @@ class TeacherQuestionBankAndExamTest extends TestCase
 
         $this->actingAs($this->teacher)->put(route('teacher.question-bank.update', $bank->id), [
             'title' => 'Bank Revisi',
-            'subject_id' => $this->subject->id,
+            'subject_id' => $this->subjectId,
             'level' => '8',
             'description' => 'Deskripsi baru',
         ])->assertSessionHas('success');
@@ -487,9 +457,9 @@ class TeacherQuestionBankAndExamTest extends TestCase
     public function test_exam_random_draw_detach_token_regeneration_and_delete(): void
     {
         $bank = QuestionBank::create([
-            'teacher_id' => $this->teacher->id,
-            'subject_id' => $this->subject->id,
-            'school_id' => $this->school->id,
+            'teacher_id' => $this->teacher->mdmTeacherId(),
+            'subject_id' => $this->subjectId,
+            'school_id' => 2,
             'level' => '7',
             'title' => 'Bank Acak',
         ]);
@@ -511,7 +481,7 @@ class TeacherQuestionBankAndExamTest extends TestCase
 
         $exam = Exam::create([
             'class_subject_teacher_id' => $this->course->id,
-            'created_by' => $this->teacher->id,
+            'created_by' => $this->teacher->mdmTeacherId(),
             'title' => 'Kuis Acak',
             'category' => 'quiz',
             'start_at' => now()->subHour(),
@@ -576,12 +546,12 @@ class TeacherQuestionBankAndExamTest extends TestCase
             'name' => 'Siswa Kelas Lain',
             'email' => 'siswa.lain@putraharapan.sch.id',
             'role' => 'student',
-            'school_id' => $this->school->id,
+            'school_id' => 2,
         ]);
 
         $exam = Exam::create([
             'class_subject_teacher_id' => $this->course->id,
-            'created_by' => $this->teacher->id,
+            'created_by' => $this->teacher->mdmTeacherId(),
             'title' => 'Kuis Online',
             'category' => 'quiz',
             'start_at' => now()->subMinutes(10),
@@ -637,7 +607,7 @@ class TeacherQuestionBankAndExamTest extends TestCase
         ])->assertStatus(200)->assertJson(['status' => 'saved']);
 
         // Simulate expired timer on server: visiting attempt auto-submits and grades!
-        $attempt = ExamAttempt::where('exam_id', $exam->id)->where('student_id', $this->student->id)->firstOrFail();
+        $attempt = ExamAttempt::where('exam_id', $exam->id)->where('student_id', $this->student->mdmStudentId())->firstOrFail();
         $attempt->update(['expires_at' => now()->subMinute()]);
 
         $this->actingAs($this->student)
@@ -654,5 +624,49 @@ class TeacherQuestionBankAndExamTest extends TestCase
             ->get(route('student.cbt.index'))
             ->assertStatus(200)
             ->assertInertia(fn ($page) => $page->component('Student/Exams/Index')->has('exams', 0));
+    }
+
+    public function test_exam_questions_cache_is_populated_and_invalidated_on_question_changes(): void
+    {
+        $exam = Exam::create([
+            'class_subject_teacher_id' => $this->course->id,
+            'created_by' => $this->teacher->mdmTeacherId(),
+            'title' => 'Ujian Cache Test',
+            'category' => 'quiz',
+            'start_at' => now()->subMinute(),
+            'end_at' => now()->addHour(),
+            'duration_minutes' => 30,
+            'status' => 'published',
+        ]);
+
+        $eq = $exam->questions()->create([
+            'type' => 'multiple_choice',
+            'question_text' => '2 + 2 = ?',
+            'options_snapshot' => [
+                ['id' => 1, 'option_text' => '4', 'is_correct' => true],
+                ['id' => 2, 'option_text' => '5', 'is_correct' => false],
+            ],
+            'weight' => 1,
+            'order' => 1,
+        ]);
+
+        // Populate cache
+        $cached = $exam->cachedQuestions();
+        $this->assertCount(1, $cached);
+        $this->assertTrue(Cache::has(Exam::questionsCacheKey($exam->id)));
+
+        // Student saveAnswer rejects question ID not belonging to this exam
+        $this->actingAs($this->student)->post(route('student.cbt.start', $exam->id))->assertRedirect();
+        $this->actingAs($this->student)->postJson(route('student.cbt.answer', $exam->id), [
+            'exam_question_id' => 999999,
+            'selected_option_ids' => [1],
+        ])->assertStatus(422);
+
+        // Detaching a question invalidates cache
+        $this->actingAs($this->teacher)
+            ->delete(route('teacher.exams.questions.detach', $eq->id))
+            ->assertSessionHas('success');
+
+        $this->assertFalse(Cache::has(Exam::questionsCacheKey($exam->id)));
     }
 }

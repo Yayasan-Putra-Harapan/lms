@@ -2,24 +2,22 @@
 
 namespace Tests\Feature;
 
-use App\Models\AcademicYear;
 use App\Models\Assignment;
 use App\Models\AssignmentSubmission;
 use App\Models\ClassSubjectTeacher;
 use App\Models\CourseTopic;
 use App\Models\Exam;
 use App\Models\LearningMaterial;
-use App\Models\School;
-use App\Models\StudentClass;
-use App\Models\Subject;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\MocksMdmMasterData;
 use Tests\TestCase;
 
 class StudentLearningAndAssignmentTest extends TestCase
 {
+    use MocksMdmMasterData;
     use RefreshDatabase;
 
     protected User $teacher;
@@ -33,63 +31,36 @@ class StudentLearningAndAssignmentTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-
-        $school = School::create([
-            'kode_unit' => 'SMP-01',
-            'nama_unit' => 'SMP Putra Harapan',
-            'jenjang' => 'SMP',
-            'is_aktif' => true,
-        ]);
-
-        $academicYear = AcademicYear::create([
-            'kode' => '2026/2027-GNJ',
-            'nama' => '2026/2027 Ganjil',
-            'semester' => 'Ganjil',
-            'tanggal_mulai' => '2026-07-01',
-            'tanggal_selesai' => '2026-12-31',
-            'is_aktif' => true,
-        ]);
+        $this->mockMdmMasterData();
 
         $this->teacher = User::factory()->create([
-            'name' => 'Guru Matematika',
+            'name' => 'Budi Santoso, S.Pd',
             'email' => 'guru.mtk@putraharapan.sch.id',
             'role' => 'teacher',
-            'school_id' => $school->id,
+            'school_id' => 2,
+            'mdm_karyawan_id' => 100,
         ]);
 
         $this->student = User::factory()->create([
-            'name' => 'Siswa 7A',
+            'name' => 'Andi Pratama',
             'email' => 'siswa.7a@putraharapan.sch.id',
             'role' => 'student',
-            'school_id' => $school->id,
+            'school_id' => 2,
+            'mdm_siswa_id' => 200,
         ]);
 
         $this->otherStudent = User::factory()->create([
             'name' => 'Siswa Kelas Lain',
             'email' => 'siswa.lain@putraharapan.sch.id',
             'role' => 'student',
-            'school_id' => $school->id,
-        ]);
-
-        $studentClass = StudentClass::create([
-            'name' => 'Kelas 7-A',
-            'level' => '7',
-            'school_id' => $school->id,
-            'academic_year_id' => $academicYear->id,
-            'homeroom_teacher_id' => $this->teacher->id,
-        ]);
-        $studentClass->students()->attach($this->student->id);
-
-        $subject = Subject::create([
-            'name' => 'Matematika',
-            'code' => 'MTK-7',
-            'school_id' => $school->id,
+            'school_id' => 1,
+            'mdm_siswa_id' => 999,
         ]);
 
         $this->course = ClassSubjectTeacher::create([
-            'student_class_id' => $studentClass->id,
-            'subject_id' => $subject->id,
-            'teacher_id' => $this->teacher->id,
+            'student_class_id' => 300,
+            'subject_id' => 10,
+            'teacher_id' => 100,
         ]);
     }
 
@@ -206,7 +177,7 @@ class StudentLearningAndAssignmentTest extends TestCase
         ])->assertSessionHas('success');
 
         $submission = AssignmentSubmission::where('assignment_id', $assignment->id)
-            ->where('student_id', $this->student->id)
+            ->where('student_id', $this->student->mdmStudentId())
             ->firstOrFail();
         $oldPath = $submission->file_path;
         Storage::disk('public')->assertExists($oldPath);
@@ -286,7 +257,7 @@ class StudentLearningAndAssignmentTest extends TestCase
 
         $this->assertDatabaseHas('assignment_completions', [
             'assignment_id' => $assignment->id,
-            'student_id' => $this->student->id,
+            'student_id' => $this->student->mdmStudentId(),
         ]);
 
         $this->actingAs($this->student)
@@ -314,7 +285,7 @@ class StudentLearningAndAssignmentTest extends TestCase
 
         $this->assertDatabaseHas('assignment_completions', [
             'assignment_id' => $assignment->id,
-            'student_id' => $this->student->id,
+            'student_id' => $this->student->mdmStudentId(),
         ]);
 
         $this->actingAs($this->student)

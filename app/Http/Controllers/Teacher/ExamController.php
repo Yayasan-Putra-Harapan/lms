@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
-use App\Models\AcademicYear;
 use App\Models\ClassSubjectTeacher;
 use App\Models\CourseTopic;
 use App\Models\Exam;
@@ -11,6 +10,7 @@ use App\Models\ExamQuestion;
 use App\Models\Question;
 use App\Models\QuestionBank;
 use App\Services\ExamScoringService;
+use App\Services\Mdm\MdmMasterDataService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -20,7 +20,10 @@ use Inertia\Response;
 
 class ExamController extends Controller
 {
-    public function __construct(public ExamScoringService $scoringService) {}
+    public function __construct(
+        public ExamScoringService $scoringService,
+        private readonly MdmMasterDataService $mdm,
+    ) {}
 
     /**
      * List all exams created for teacher's courses.
@@ -28,52 +31,64 @@ class ExamController extends Controller
     public function index(Request $request): Response
     {
         $user = $request->user();
+        $teacherId = $user->mdmTeacherId();
+        $classesMap = $this->mdm->getClasses()->keyBy('id');
+        $subjectsMap = $this->mdm->getSubjects()->keyBy('id');
 
         $courses = ClassSubjectTeacher::query()
-            ->where('teacher_id', $user->id)
-            ->with(['studentClass.school', 'subject', 'topics:id,class_subject_teacher_id,title,order'])
+            ->where('teacher_id', $teacherId)
+            ->with(['topics:id,class_subject_teacher_id,title,order'])
             ->get()
-            ->map(fn (ClassSubjectTeacher $cst): array => [
-                'id' => $cst->id,
-                'label' => ($cst->studentClass?->name ?? '-').' • '.($cst->subject?->name ?? '-'),
-                'class_name' => $cst->studentClass?->name ?? '-',
-                'subject_name' => $cst->subject?->name ?? '-',
-                'topics' => $cst->topics->map(fn (CourseTopic $t): array => [
-                    'id' => $t->id,
-                    'title' => $t->title,
-                ])->values(),
-            ]);
+            ->map(function (ClassSubjectTeacher $cst) use ($classesMap, $subjectsMap): array {
+                $cls = $classesMap->get($cst->student_class_id);
+                $sub = $subjectsMap->get($cst->subject_id);
+
+                return [
+                    'id' => $cst->id,
+                    'label' => ($cls['name'] ?? '-').' • '.($sub['name'] ?? '-'),
+                    'class_name' => $cls['name'] ?? '-',
+                    'subject_name' => $sub['name'] ?? '-',
+                    'topics' => $cst->topics->map(fn (CourseTopic $t): array => [
+                        'id' => $t->id,
+                        'title' => $t->title,
+                    ])->values(),
+                ];
+            });
 
         $courseIds = $courses->pluck('id')->all();
 
         $exams = Exam::query()
             ->whereIn('class_subject_teacher_id', $courseIds)
             ->with([
-                'classSubjectTeacher.studentClass',
-                'classSubjectTeacher.subject',
+                'classSubjectTeacher',
                 'courseTopic:id,title',
             ])
             ->withCount(['questions', 'attempts'])
             ->latest('start_at')
             ->get()
-            ->map(fn (Exam $exam): array => [
-                'id' => $exam->id,
-                'title' => $exam->title,
-                'category' => $exam->category,
-                'status' => $exam->status,
-                'course_id' => $exam->class_subject_teacher_id,
-                'class_name' => $exam->classSubjectTeacher?->studentClass?->name ?? '-',
-                'subject_name' => $exam->classSubjectTeacher?->subject?->name ?? '-',
-                'topic_title' => $exam->courseTopic?->title,
-                'start_at' => $exam->start_at?->format('Y-m-d\TH:i'),
-                'end_at' => $exam->end_at?->format('Y-m-d\TH:i'),
-                'formatted_schedule' => $exam->start_at?->translatedFormat('d M Y, H:i').' - '.$exam->end_at?->translatedFormat('d M Y, H:i'),
-                'duration_minutes' => $exam->duration_minutes,
-                'require_token' => $exam->require_token,
-                'token' => $exam->token,
-                'questions_count' => $exam->questions_count,
-                'attempts_count' => $exam->attempts_count,
-            ]);
+            ->map(function (Exam $exam) use ($classesMap, $subjectsMap): array {
+                $cls = $classesMap->get($exam->classSubjectTeacher?->student_class_id);
+                $sub = $subjectsMap->get($exam->classSubjectTeacher?->subject_id);
+
+                return [
+                    'id' => $exam->id,
+                    'title' => $exam->title,
+                    'category' => $exam->category,
+                    'status' => $exam->status,
+                    'course_id' => $exam->class_subject_teacher_id,
+                    'class_name' => $cls['name'] ?? '-',
+                    'subject_name' => $sub['name'] ?? '-',
+                    'topic_title' => $exam->courseTopic?->title,
+                    'start_at' => $exam->start_at?->format('Y-m-d\TH:i'),
+                    'end_at' => $exam->end_at?->format('Y-m-d\TH:i'),
+                    'formatted_schedule' => $exam->start_at?->translatedFormat('d M Y, H:i').' - '.$exam->end_at?->translatedFormat('d M Y, H:i'),
+                    'duration_minutes' => $exam->duration_minutes,
+                    'require_token' => $exam->require_token,
+                    'token' => $exam->token,
+                    'questions_count' => $exam->questions_count,
+                    'attempts_count' => $exam->attempts_count,
+                ];
+            });
 
         return Inertia::render('Teacher/Exams/Index', [
             'exams' => $exams,
@@ -104,18 +119,18 @@ class ExamController extends Controller
         ]);
 
         $course = ClassSubjectTeacher::findOrFail($validated['class_subject_teacher_id']);
-        if ($course->teacher_id !== $user->id) {
+        if ($course->teacher_id !== $user->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
-        $activeYearId = AcademicYear::where('is_aktif', true)->value('id');
+        $activeYearId = $this->mdm->getActiveAcademicYear()['id'] ?? null;
         $requireToken = (bool) ($validated['require_token'] ?? false);
 
         $exam = Exam::create([
             'class_subject_teacher_id' => $course->id,
             'course_topic_id' => $validated['course_topic_id'] ?? null,
             'academic_year_id' => $activeYearId,
-            'created_by' => $user->id,
+            'created_by' => $user->mdmTeacherId(),
             'title' => $validated['title'],
             'category' => $validated['category'],
             'instructions' => $validated['instructions'] ?? null,
@@ -140,27 +155,30 @@ class ExamController extends Controller
     public function show(Request $request, Exam $exam): Response
     {
         $user = $request->user();
-        if ($exam->classSubjectTeacher->teacher_id !== $user->id) {
+        $teacherId = $user->mdmTeacherId();
+        if ($exam->classSubjectTeacher->teacher_id !== $teacherId) {
             abort(403, 'Akses ditolak.');
         }
 
         $exam->load([
-            'classSubjectTeacher.studentClass.students',
-            'classSubjectTeacher.subject',
+            'classSubjectTeacher',
             'courseTopic:id,title',
             'questions',
-            'attempts.student:id,name,identifier',
+            'attempts',
         ]);
 
-        // Available Question Banks belonging to this teacher
+        $subjectsMap = $this->mdm->getSubjects()->keyBy('id');
+        $cls = $this->mdm->findClass($exam->classSubjectTeacher->student_class_id);
+        $sub = $subjectsMap->get($exam->classSubjectTeacher->subject_id);
+
         $banks = QuestionBank::query()
-            ->where('teacher_id', $user->id)
-            ->with(['subject:id,name', 'questions.options'])
+            ->where('teacher_id', $teacherId)
+            ->with(['questions.options'])
             ->get()
             ->map(fn (QuestionBank $bank): array => [
                 'id' => $bank->id,
                 'title' => $bank->title,
-                'subject_name' => $bank->subject?->name ?? '-',
+                'subject_name' => $subjectsMap->get($bank->subject_id)['name'] ?? '-',
                 'level' => $bank->level,
                 'questions' => $bank->questions->map(fn (Question $q): array => [
                     'id' => $q->id,
@@ -172,16 +190,16 @@ class ExamController extends Controller
             ]);
 
         $attemptsByStudent = $exam->attempts->keyBy('student_id');
-        $students = $exam->classSubjectTeacher->studentClass->students()
-            ->orderBy('name')
-            ->get(['users.id', 'users.name', 'users.identifier'])
-            ->map(function ($student) use ($attemptsByStudent): array {
-                $attempt = $attemptsByStudent->get($student->id);
+        $students = $this->mdm->getClassStudents($exam->classSubjectTeacher->student_class_id)
+            ->sortBy('name')
+            ->values()
+            ->map(function (array $student) use ($attemptsByStudent): array {
+                $attempt = $attemptsByStudent->get($student['id']);
 
                 return [
-                    'student_id' => $student->id,
-                    'student_name' => $student->name,
-                    'student_nis' => $student->identifier ?? '-',
+                    'student_id' => $student['id'],
+                    'student_name' => $student['name'],
+                    'student_nis' => $student['identifier'] ?? '-',
                     'attempt_id' => $attempt?->id,
                     'status' => $attempt?->status ?? 'not_started',
                     'started_at' => $attempt?->started_at?->translatedFormat('d M Y, H:i'),
@@ -214,8 +232,8 @@ class ExamController extends Controller
                 'status' => $exam->status,
                 'course_topic_id' => $exam->course_topic_id,
                 'topic_title' => $exam->courseTopic?->title,
-                'class_name' => $exam->classSubjectTeacher?->studentClass?->name ?? '-',
-                'subject_name' => $exam->classSubjectTeacher?->subject?->name ?? '-',
+                'class_name' => $cls['name'] ?? '-',
+                'subject_name' => $sub['name'] ?? '-',
             ],
             'examQuestions' => $exam->questions->map(fn (ExamQuestion $eq): array => [
                 'id' => $eq->id,
@@ -240,7 +258,7 @@ class ExamController extends Controller
      */
     public function update(Request $request, Exam $exam): RedirectResponse
     {
-        if ($exam->classSubjectTeacher->teacher_id !== $request->user()->id) {
+        if ($exam->classSubjectTeacher->teacher_id !== $request->user()->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -290,7 +308,7 @@ class ExamController extends Controller
      */
     public function regenerateToken(Request $request, Exam $exam): RedirectResponse
     {
-        if ($exam->classSubjectTeacher->teacher_id !== $request->user()->id) {
+        if ($exam->classSubjectTeacher->teacher_id !== $request->user()->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -308,7 +326,7 @@ class ExamController extends Controller
     public function attachQuestions(Request $request, Exam $exam): RedirectResponse
     {
         $user = $request->user();
-        if ($exam->classSubjectTeacher->teacher_id !== $user->id) {
+        if ($exam->classSubjectTeacher->teacher_id !== $user->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -319,11 +337,12 @@ class ExamController extends Controller
 
         $questions = Question::query()
             ->whereIn('id', $validated['question_ids'])
-            ->whereHas('questionBank', fn ($q) => $q->where('teacher_id', $user->id))
+            ->whereHas('questionBank', fn ($q) => $q->where('teacher_id', $user->mdmTeacherId()))
             ->with('options')
             ->get();
 
         $added = $this->scoringService->snapshotQuestionsToExam($exam, $questions);
+        Exam::clearQuestionsCache($exam->id);
 
         return back()->with('success', "{$added} butir soal berhasil ditambahkan ke sesi ujian.");
     }
@@ -334,7 +353,7 @@ class ExamController extends Controller
     public function drawRandomQuestions(Request $request, Exam $exam): RedirectResponse
     {
         $user = $request->user();
-        if ($exam->classSubjectTeacher->teacher_id !== $user->id) {
+        if ($exam->classSubjectTeacher->teacher_id !== $user->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -346,7 +365,7 @@ class ExamController extends Controller
         ]);
 
         $bank = QuestionBank::findOrFail($validated['question_bank_id']);
-        if ($bank->teacher_id !== $user->id) {
+        if ($bank->teacher_id !== $user->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
@@ -375,6 +394,7 @@ class ExamController extends Controller
         }
 
         $added = $this->scoringService->snapshotQuestionsToExam($exam, $selected);
+        Exam::clearQuestionsCache($exam->id);
 
         return back()->with('success', "{$added} butir soal berhasil ditarik secara acak ke sesi ujian.");
     }
@@ -384,11 +404,13 @@ class ExamController extends Controller
      */
     public function detachQuestion(Request $request, ExamQuestion $examQuestion): RedirectResponse
     {
-        if ($examQuestion->exam->classSubjectTeacher->teacher_id !== $request->user()->id) {
+        if ($examQuestion->exam->classSubjectTeacher->teacher_id !== $request->user()->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
+        $examId = $examQuestion->exam_id;
         $examQuestion->delete();
+        Exam::clearQuestionsCache($examId);
 
         return back()->with('success', 'Soal berhasil dihapus dari sesi ujian.');
     }
@@ -398,11 +420,13 @@ class ExamController extends Controller
      */
     public function destroy(Request $request, Exam $exam): RedirectResponse
     {
-        if ($exam->classSubjectTeacher->teacher_id !== $request->user()->id) {
+        if ($exam->classSubjectTeacher->teacher_id !== $request->user()->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
 
+        $examId = $exam->id;
         $exam->delete();
+        Exam::clearQuestionsCache($examId);
 
         return redirect()->route('teacher.exams.index')
             ->with('success', 'Sesi ujian berhasil dihapus.');

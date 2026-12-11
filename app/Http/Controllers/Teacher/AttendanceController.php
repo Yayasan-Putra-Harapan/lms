@@ -4,10 +4,9 @@ namespace App\Http\Controllers\Teacher;
 
 use App\Enums\AttendanceStatus;
 use App\Http\Controllers\Controller;
-use App\Models\AcademicYear;
 use App\Models\Attendance;
 use App\Models\AttendanceRecord;
-use App\Models\StudentClass;
+use App\Services\Mdm\MdmMasterDataService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,45 +16,46 @@ use Inertia\Response;
 
 class AttendanceController extends Controller
 {
+    public function __construct(
+        private readonly MdmMasterDataService $mdm,
+    ) {}
+
     /**
      * Display the daily attendance input page for homeroom teachers.
      */
     public function index(Request $request): Response
     {
         $user = $request->user();
-        $activeYear = AcademicYear::where('is_aktif', true)->first();
+        $teacherId = $user->mdmTeacherId();
+        $activeYear = $this->mdm->getActiveAcademicYear();
+        $allClasses = $this->mdm->getClasses();
 
-        // Cari kelas di mana guru yang login bertindak sebagai Wali Kelas
-        $homeroomClass = StudentClass::with(['school'])
-            ->where('homeroom_teacher_id', $user->id)
-            ->first();
+        $homeroomClass = $allClasses->firstWhere('homeroom_teacher_id', $teacherId);
 
         if (! $homeroomClass) {
-            // Guru bukan wali kelas: tampilkan halaman informasi dan daftar kelas beserta wali kelasnya
-            $allSchoolClasses = StudentClass::with(['homeroomTeacher', 'school'])
+            $allSchoolClasses = $allClasses
                 ->where('school_id', $user->school_id)
-                ->get()
-                ->map(fn (StudentClass $cls) => [
-                    'id' => $cls->id,
-                    'name' => $cls->name,
-                    'level' => $cls->level,
-                    'homeroom_teacher' => $cls->homeroomTeacher?->name ?? 'Belum Ditentukan',
-                    'students_count' => $cls->students()->count(),
-                ]);
+                ->map(fn (array $cls): array => [
+                    'id' => $cls['id'],
+                    'name' => $cls['name'],
+                    'level' => $cls['level'],
+                    'homeroom_teacher' => $cls['homeroom_teacher_name'] ?? 'Belum Ditentukan',
+                    'students_count' => $this->mdm->getClassStudents($cls['id'])->count(),
+                ])
+                ->values();
 
             return Inertia::render('Teacher/Attendance/Index', [
                 'isHomeroomTeacher' => false,
                 'homeroomClass' => null,
                 'schoolClasses' => $allSchoolClasses,
                 'activeAcademicYear' => $activeYear ? [
-                    'id' => $activeYear->id,
-                    'nama' => $activeYear->nama,
-                    'semester' => $activeYear->semester,
+                    'id' => $activeYear['id'],
+                    'nama' => $activeYear['nama'],
+                    'semester' => $activeYear['semester'],
                 ] : null,
             ]);
         }
 
-        // Parameter bulan & tahun untuk kalender bulanan (default: bulan & tahun sekarang)
         $month = $request->query('month') ? (int) $request->query('month') : (int) Carbon::today()->format('n');
         $year = $request->query('year') ? (int) $request->query('year') : (int) Carbon::today()->format('Y');
 
@@ -64,9 +64,8 @@ class AttendanceController extends Controller
         $startOfMonth = $calendarDate->copy()->startOfMonth()->toDateString();
         $endOfMonth = $calendarDate->copy()->endOfMonth()->toDateString();
 
-        // Ambil sesi presensi di bulan kalender ini
         $monthlyAttendances = Attendance::with('records')
-            ->where('student_class_id', $homeroomClass->id)
+            ->where('student_class_id', $homeroomClass['id'])
             ->whereBetween('date', [$startOfMonth, $endOfMonth])
             ->get()
             ->keyBy(fn (Attendance $a) => $a->date->toDateString());
@@ -80,7 +79,7 @@ class AttendanceController extends Controller
             $dayData = [
                 'date' => $dateString,
                 'day' => $day,
-                'day_of_week' => (int) $currentDayCarbon->format('N'), // 1 (Senin) - 7 (Minggu)
+                'day_of_week' => (int) $currentDayCarbon->format('N'),
                 'is_today' => $dateString === Carbon::today()->toDateString(),
                 'is_sunday' => $currentDayCarbon->isSunday(),
                 'is_recorded' => ! is_null($att),
@@ -111,7 +110,6 @@ class AttendanceController extends Controller
             $calendarDays[] = $dayData;
         }
 
-        // Ambil riwayat presensi dengan filter range tanggal, per_page, dan pagination
         $startDate = $request->query('start_date');
         $endDate = $request->query('end_date');
         $perPage = (int) $request->query('per_page', 10);
@@ -120,7 +118,7 @@ class AttendanceController extends Controller
         }
 
         $attendancesQuery = Attendance::with('records')
-            ->where('student_class_id', $homeroomClass->id)
+            ->where('student_class_id', $homeroomClass['id'])
             ->when($startDate, fn ($q) => $q->whereDate('date', '>=', $startDate))
             ->when($endDate, fn ($q) => $q->whereDate('date', '<=', $endDate))
             ->orderByDesc('date');
@@ -148,13 +146,11 @@ class AttendanceController extends Controller
             ];
         });
 
-        // Hitung total akumulasi semester ini untuk kelas
-        $totalSessions = Attendance::where('student_class_id', $homeroomClass->id)->count();
+        $totalSessions = Attendance::where('student_class_id', $homeroomClass['id'])->count();
 
-        // Hitung rata-rata kehadiran semester
         $allClassRecords = AttendanceRecord::query()
             ->join('attendances', 'attendance_records.attendance_id', '=', 'attendances.id')
-            ->where('attendances.student_class_id', $homeroomClass->id)
+            ->where('attendances.student_class_id', $homeroomClass['id'])
             ->selectRaw('COUNT(*) as total_records, SUM(CASE WHEN attendance_records.status = ? THEN 1 ELSE 0 END) as present_count', [AttendanceStatus::Present->value])
             ->first();
 
@@ -162,15 +158,15 @@ class AttendanceController extends Controller
             ? (int) round(($allClassRecords->present_count / $allClassRecords->total_records) * 100)
             : null;
 
-        $studentsCount = $homeroomClass->students()->count();
+        $studentsCount = $this->mdm->getClassStudents($homeroomClass['id'])->count();
 
         return Inertia::render('Teacher/Attendance/Index', [
             'isHomeroomTeacher' => true,
             'homeroomClass' => [
-                'id' => $homeroomClass->id,
-                'name' => $homeroomClass->name,
-                'level' => $homeroomClass->level,
-                'school_name' => $homeroomClass->school?->nama_unit,
+                'id' => $homeroomClass['id'],
+                'name' => $homeroomClass['name'],
+                'level' => $homeroomClass['level'],
+                'school_name' => $homeroomClass['school_name'],
                 'students_count' => $studentsCount,
             ],
             'calendar' => [
@@ -195,9 +191,9 @@ class AttendanceController extends Controller
                 'average_attendance_rate' => $averageRate,
             ],
             'activeAcademicYear' => $activeYear ? [
-                'id' => $activeYear->id,
-                'nama' => $activeYear->nama,
-                'semester' => $activeYear->semester,
+                'id' => $activeYear['id'],
+                'nama' => $activeYear['nama'],
+                'semester' => $activeYear['semester'],
             ] : null,
         ]);
     }
@@ -208,12 +204,10 @@ class AttendanceController extends Controller
     public function manage(Request $request): Response|RedirectResponse
     {
         $user = $request->user();
-        $activeYear = AcademicYear::where('is_aktif', true)->first();
+        $teacherId = $user->mdmTeacherId();
+        $activeYear = $this->mdm->getActiveAcademicYear();
 
-        // Pastikan guru bertindak sebagai Wali Kelas
-        $homeroomClass = StudentClass::with(['school'])
-            ->where('homeroom_teacher_id', $user->id)
-            ->first();
+        $homeroomClass = $this->mdm->getClasses()->firstWhere('homeroom_teacher_id', $teacherId);
 
         if (! $homeroomClass) {
             return redirect()->route('teacher.attendance.index')
@@ -221,15 +215,10 @@ class AttendanceController extends Controller
         }
 
         $selectedDate = $request->query('date', Carbon::today()->toDateString());
+        $students = $this->mdm->getClassStudents($homeroomClass['id'])->sortBy('name')->values();
 
-        // Ambil daftar siswa di kelas binaan
-        $students = $homeroomClass->students()
-            ->orderBy('name')
-            ->get(['users.id', 'users.name', 'users.identifier', 'users.email']);
-
-        // Cari sesi presensi yang tersimpan pada tanggal ini
         $existingAttendance = Attendance::with('records')
-            ->where('student_class_id', $homeroomClass->id)
+            ->where('student_class_id', $homeroomClass['id'])
             ->where('date', $selectedDate)
             ->first();
 
@@ -244,14 +233,13 @@ class AttendanceController extends Controller
             }
         }
 
-        // Format data siswa dengan status presensi
-        $studentList = $students->map(function ($student) use ($existingRecordsMap) {
-            $existing = $existingRecordsMap[$student->id] ?? null;
+        $studentList = $students->map(function (array $student) use ($existingRecordsMap) {
+            $existing = $existingRecordsMap[$student['id']] ?? null;
 
             return [
-                'student_id' => $student->id,
-                'name' => $student->name,
-                'nisn' => $student->identifier ?? '-',
+                'student_id' => $student['id'],
+                'name' => $student['name'],
+                'nisn' => $student['identifier'] ?? '-',
                 'status' => $existing['status'] ?? AttendanceStatus::Present->value,
                 'notes' => $existing['notes'] ?? '',
             ];
@@ -261,10 +249,10 @@ class AttendanceController extends Controller
 
         return Inertia::render('Teacher/Attendance/Manage', [
             'homeroomClass' => [
-                'id' => $homeroomClass->id,
-                'name' => $homeroomClass->name,
-                'level' => $homeroomClass->level,
-                'school_name' => $homeroomClass->school?->nama_unit,
+                'id' => $homeroomClass['id'],
+                'name' => $homeroomClass['name'],
+                'level' => $homeroomClass['level'],
+                'school_name' => $homeroomClass['school_name'],
                 'students_count' => $students->count(),
             ],
             'selectedDate' => $selectedDate,
@@ -274,9 +262,9 @@ class AttendanceController extends Controller
             'attendanceNotes' => $existingAttendance?->notes ?? '',
             'students' => $studentList,
             'activeAcademicYear' => $activeYear ? [
-                'id' => $activeYear->id,
-                'nama' => $activeYear->nama,
-                'semester' => $activeYear->semester,
+                'id' => $activeYear['id'],
+                'nama' => $activeYear['nama'],
+                'semester' => $activeYear['semester'],
             ] : null,
         ]);
     }
@@ -287,14 +275,14 @@ class AttendanceController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $user = $request->user();
+        $teacherId = $user->mdmTeacherId();
 
-        // Validasi input
         $validated = $request->validate([
-            'student_class_id' => ['required', 'exists:student_classes,id'],
+            'student_class_id' => ['required', 'integer'],
             'date' => ['required', 'date'],
             'notes' => ['nullable', 'string', 'max:500'],
             'records' => ['required', 'array', 'min:1'],
-            'records.*.student_id' => ['required', 'exists:users,id'],
+            'records.*.student_id' => ['required', 'integer'],
             'records.*.status' => ['required', 'in:present,sick,permit,absent'],
             'records.*.notes' => ['nullable', 'string', 'max:255'],
         ], [
@@ -302,35 +290,30 @@ class AttendanceController extends Controller
             'records.*.status.in' => 'Status kehadiran tidak valid.',
         ]);
 
-        // Pastikan guru yang sedang login adalah Wali Kelas dari kelas ini
-        $homeroomClass = StudentClass::where('id', $validated['student_class_id'])
-            ->where('homeroom_teacher_id', $user->id)
-            ->first();
+        $homeroomClass = $this->mdm->findClass((int) $validated['student_class_id']);
 
-        if (! $homeroomClass) {
+        if (! $homeroomClass || (int) $homeroomClass['homeroom_teacher_id'] !== $teacherId) {
             abort(403, 'Anda hanya memiliki wewenang mencatat presensi untuk kelas yang Anda bina sebagai Wali Kelas.');
         }
 
-        $activeYear = AcademicYear::where('is_aktif', true)->first();
+        $activeYear = $this->mdm->getActiveAcademicYear();
         if (! $activeYear) {
             return back()->with('error', 'Tidak ada tahun ajaran aktif yang terkonfigurasi.');
         }
 
-        DB::transaction(function () use ($validated, $homeroomClass, $activeYear, $user) {
-            // 1. Simpan atau perbarui sesi presensi harian
+        DB::transaction(function () use ($validated, $homeroomClass, $activeYear, $teacherId) {
             $attendance = Attendance::updateOrCreate(
                 [
-                    'student_class_id' => $homeroomClass->id,
+                    'student_class_id' => $homeroomClass['id'],
                     'date' => $validated['date'],
                 ],
                 [
-                    'academic_year_id' => $activeYear->id,
-                    'homeroom_teacher_id' => $user->id,
+                    'academic_year_id' => $activeYear['id'],
+                    'homeroom_teacher_id' => $teacherId,
                     'notes' => $validated['notes'] ?? null,
                 ]
             );
 
-            // 2. Simpan atau perbarui data kehadiran tiap siswa
             foreach ($validated['records'] as $record) {
                 AttendanceRecord::updateOrCreate(
                     [
@@ -348,6 +331,6 @@ class AttendanceController extends Controller
         $formattedDate = Carbon::parse($validated['date'])->translatedFormat('d F Y');
 
         return redirect()->route('teacher.attendance.index')
-            ->with('success', "Presensi harian {$homeroomClass->name} tanggal {$formattedDate} berhasil disimpan.");
+            ->with('success', "Presensi harian {$homeroomClass['name']} tanggal {$formattedDate} berhasil disimpan.");
     }
 }

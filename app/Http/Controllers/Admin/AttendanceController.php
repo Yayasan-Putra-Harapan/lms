@@ -4,11 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\AttendanceStatus;
 use App\Http\Controllers\Controller;
-use App\Models\AcademicYear;
 use App\Models\Attendance;
 use App\Models\AttendanceRecord;
-use App\Models\School;
-use App\Models\StudentClass;
+use App\Services\Mdm\MdmMasterDataService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -16,6 +14,10 @@ use Inertia\Response;
 
 class AttendanceController extends Controller
 {
+    public function __construct(
+        private readonly MdmMasterDataService $mdm,
+    ) {}
+
     /**
      * Display the administrative attendance monitoring and reports page.
      */
@@ -23,31 +25,34 @@ class AttendanceController extends Controller
     {
         $user = $request->user();
         $isYayasanAdmin = $user->isYayasanAdmin();
-        $activeYear = AcademicYear::where('is_aktif', true)->first();
+        $activeYear = $this->mdm->getActiveAcademicYear();
 
-        // Filter unit sekolah
-        $selectedSchoolId = $request->query('school_id');
+        $selectedSchoolId = $request->query('school_id') ? (int) $request->query('school_id') : null;
         if (! $isYayasanAdmin) {
-            $selectedSchoolId = $user->school_id;
+            $selectedSchoolId = $user->school_id ? (int) $user->school_id : null;
         }
 
-        $schools = $isYayasanAdmin
-            ? School::where('is_aktif', true)->get(['id', 'nama_unit', 'jenjang'])
-            : School::where('id', $user->school_id)->get(['id', 'nama_unit', 'jenjang']);
+        $allUnits = $this->mdm->getUnits(onlyActive: true);
+        $schools = ($isYayasanAdmin ? $allUnits : $allUnits->where('id', $user->school_id))
+            ->map(fn (array $u): array => [
+                'id' => $u['id'],
+                'nama_unit' => $u['nama_unit'],
+                'jenjang' => $u['jenjang'],
+            ])
+            ->values();
 
-        // Ambil rombel kelas berdasarkan filter sekolah
-        $classesQuery = StudentClass::with(['school', 'homeroomTeacher', 'students'])
-            ->when($selectedSchoolId, fn ($q) => $q->where('school_id', $selectedSchoolId));
+        $classes = $this->mdm->getClasses($selectedSchoolId);
+        $classIds = $classes->pluck('id')->all();
+        $classesMap = $classes->keyBy('id');
+        $teachersMap = $this->mdm->getTeachers()->keyBy('id');
 
-        $classes = $classesQuery->get();
-        $classIds = $classes->pluck('id');
+        $attendancesByClass = Attendance::with('records')
+            ->whereIn('student_class_id', $classIds)
+            ->get()
+            ->groupBy('student_class_id');
 
-        // Rekap kehadiran per rombel kelas
-        $classRecaps = $classes->map(function (StudentClass $cls) {
-            $attendances = Attendance::with('records')
-                ->where('student_class_id', $cls->id)
-                ->get();
-
+        $classRecaps = $classes->map(function (array $cls) use ($attendancesByClass) {
+            $attendances = $attendancesByClass->get($cls['id'], collect());
             $totalSessions = $attendances->count();
             $allRecords = $attendances->flatMap->records;
             $totalRecords = $allRecords->count();
@@ -60,12 +65,12 @@ class AttendanceController extends Controller
             $rate = $totalRecords > 0 ? round(($present / $totalRecords) * 100) : 100;
 
             return [
-                'id' => $cls->id,
-                'name' => $cls->name,
-                'level' => $cls->level,
-                'school_name' => $cls->school?->nama_unit,
-                'homeroom_teacher' => $cls->homeroomTeacher?->name ?? 'Belum Ditentukan',
-                'students_count' => $cls->students->count(),
+                'id' => $cls['id'],
+                'name' => $cls['name'],
+                'level' => $cls['level'],
+                'school_name' => $cls['school_name'],
+                'homeroom_teacher' => $cls['homeroom_teacher_name'] ?? 'Belum Ditentukan',
+                'students_count' => $this->mdm->getClassStudents($cls['id'])->count(),
                 'total_sessions' => $totalSessions,
                 'present_count' => $present,
                 'sick_count' => $sick,
@@ -73,9 +78,8 @@ class AttendanceController extends Controller
                 'absent_count' => $absent,
                 'attendance_rate' => $rate,
             ];
-        });
+        })->values();
 
-        // Rekapitulasi keseluruhan agregat
         $totalAllRecords = AttendanceRecord::whereHas('attendance', fn ($q) => $q->whereIn('student_class_id', $classIds))->count();
         $totalPresentAll = AttendanceRecord::where('status', AttendanceStatus::Present->value)
             ->whereHas('attendance', fn ($q) => $q->whereIn('student_class_id', $classIds))
@@ -92,13 +96,14 @@ class AttendanceController extends Controller
 
         $overallRate = $totalAllRecords > 0 ? round(($totalPresentAll / $totalAllRecords) * 100) : 100;
 
-        // Riwayat 10 sesi presensi terakhir
-        $recentSessions = Attendance::with(['studentClass.school', 'homeroomTeacher', 'records'])
+        $recentSessions = Attendance::with('records')
             ->whereIn('student_class_id', $classIds)
             ->orderByDesc('date')
             ->take(10)
             ->get()
-            ->map(function (Attendance $att) {
+            ->map(function (Attendance $att) use ($classesMap, $teachersMap) {
+                $cls = $classesMap->get($att->student_class_id);
+                $teacher = $teachersMap->get($att->homeroom_teacher_id);
                 $total = $att->records->count();
                 $present = $att->records->where('status', AttendanceStatus::Present)->count();
 
@@ -106,34 +111,32 @@ class AttendanceController extends Controller
                     'id' => $att->id,
                     'date' => $att->date->toDateString(),
                     'formatted_date' => Carbon::parse($att->date)->translatedFormat('d M Y'),
-                    'class_name' => $att->studentClass?->name,
-                    'school_name' => $att->studentClass?->school?->nama_unit,
-                    'homeroom_teacher' => $att->homeroomTeacher?->name ?? 'Wali Kelas',
+                    'class_name' => $cls['name'] ?? '-',
+                    'school_name' => $cls['school_name'] ?? '-',
+                    'homeroom_teacher' => $teacher['name'] ?? ($cls['homeroom_teacher_name'] ?? '-'),
+                    'present_count' => $present,
                     'total_students' => $total,
-                    'present' => $present,
-                    'rate' => $total > 0 ? round(($present / $total) * 100) : 0,
-                    'notes' => $att->notes ?? '-',
+                    'notes' => $att->notes ?: '-',
                 ];
             });
 
         return Inertia::render('Admin/Attendance/Index', [
             'isYayasanAdmin' => $isYayasanAdmin,
-            'selectedSchoolId' => $selectedSchoolId ? (int) $selectedSchoolId : null,
+            'selectedSchoolId' => $selectedSchoolId,
             'schools' => $schools,
             'summary' => [
-                'total_classes' => $classes->count(),
-                'total_sessions' => Attendance::whereIn('student_class_id', $classIds)->count(),
                 'overall_rate' => $overallRate,
-                'total_present' => $totalPresentAll,
-                'total_sick' => $totalSickAll,
-                'total_permit' => $totalPermitAll,
-                'total_absent' => $totalAbsentAll,
+                'total_records' => $totalAllRecords,
+                'present_count' => $totalPresentAll,
+                'sick_count' => $totalSickAll,
+                'permit_count' => $totalPermitAll,
+                'absent_count' => $totalAbsentAll,
             ],
             'classRecaps' => $classRecaps,
             'recentSessions' => $recentSessions,
             'activeAcademicYear' => $activeYear ? [
-                'nama' => $activeYear->nama,
-                'semester' => $activeYear->semester,
+                'nama' => $activeYear['nama'],
+                'semester' => $activeYear['semester'],
             ] : null,
         ]);
     }
