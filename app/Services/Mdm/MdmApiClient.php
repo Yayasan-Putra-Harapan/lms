@@ -3,7 +3,9 @@
 namespace App\Services\Mdm;
 
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -97,6 +99,56 @@ class MdmApiClient
         } while ($page <= $lastPage);
 
         return $allItems;
+    }
+
+    /**
+     * Fetch multiple GET endpoints concurrently using Http::pool().
+     *
+     * @param  array<int|string, string>  $endpoints
+     * @return array<int|string, array<string, mixed>|null>
+     */
+    public function getPool(array $endpoints): array
+    {
+        if ($endpoints === []) {
+            return [];
+        }
+
+        if ($this->baseUrl === '') {
+            throw new RuntimeException('MDM_BASE_URL belum dikonfigurasi.');
+        }
+
+        if (empty($this->token)) {
+            throw new RuntimeException('MDM_API_TOKEN belum dikonfigurasi pada file .env.');
+        }
+
+        $responses = Http::pool(function (Pool $pool) use ($endpoints): array {
+            $requests = [];
+            foreach ($endpoints as $key => $endpoint) {
+                $req = $pool->as((string) $key)
+                    ->baseUrl($this->baseUrl)
+                    ->acceptJson()
+                    ->timeout($this->timeout)
+                    ->withToken($this->token);
+
+                if (! $this->verifySsl) {
+                    $req = $req->withoutVerifying();
+                }
+
+                $requests[] = $req->get($endpoint);
+            }
+
+            return $requests;
+        });
+
+        $results = [];
+        foreach ($endpoints as $key => $endpoint) {
+            $res = $responses[(string) $key] ?? null;
+            $results[$key] = ($res instanceof Response && $res->successful())
+                ? ($res->json() ?? [])
+                : null;
+        }
+
+        return $results;
     }
 
     /**

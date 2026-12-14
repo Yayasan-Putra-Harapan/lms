@@ -41,17 +41,18 @@ class AttendanceController extends Controller
             ])
             ->values();
 
-        $classes = $this->mdm->getClasses($selectedSchoolId);
+        $classes = $this->mdm->getClasses($selectedSchoolId, $activeYear['id'] ?? null);
         $classIds = $classes->pluck('id')->all();
         $classesMap = $classes->keyBy('id');
         $teachersMap = $this->mdm->getTeachers()->keyBy('id');
+        $studentsByClass = $this->mdm->getClassStudentsBatch($classIds);
 
         $attendancesByClass = Attendance::with('records')
             ->whereIn('student_class_id', $classIds)
             ->get()
             ->groupBy('student_class_id');
 
-        $classRecaps = $classes->map(function (array $cls) use ($attendancesByClass) {
+        $classRecaps = $classes->map(function (array $cls) use ($attendancesByClass, $studentsByClass) {
             $attendances = $attendancesByClass->get($cls['id'], collect());
             $totalSessions = $attendances->count();
             $allRecords = $attendances->flatMap->records;
@@ -70,7 +71,7 @@ class AttendanceController extends Controller
                 'level' => $cls['level'],
                 'school_name' => $cls['school_name'],
                 'homeroom_teacher' => $cls['homeroom_teacher_name'] ?? 'Belum Ditentukan',
-                'students_count' => $this->mdm->getClassStudents($cls['id'])->count(),
+                'students_count' => $studentsByClass->get($cls['id'], collect())->count(),
                 'total_sessions' => $totalSessions,
                 'present_count' => $present,
                 'sick_count' => $sick,

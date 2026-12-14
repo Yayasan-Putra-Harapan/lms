@@ -39,18 +39,20 @@ class ClassController extends Controller
             ])
             ->values();
 
-        $rawClasses = $this->mdm->getClasses($selectedSchoolId);
-        $assignmentsByClass = ClassSubjectTeacher::whereIn('student_class_id', $rawClasses->pluck('id')->all())
+        $rawClasses = $this->mdm->getClasses($selectedSchoolId, $activeYear['id'] ?? null);
+        $classIds = $rawClasses->pluck('id')->all();
+        $assignmentsByClass = ClassSubjectTeacher::whereIn('student_class_id', $classIds)
             ->get()
             ->groupBy('student_class_id');
+        $studentsByClass = $this->mdm->getClassStudentsBatch($classIds);
 
-        $classes = $rawClasses->map(function (array $cls) use ($assignmentsByClass, $activeYear) {
+        $classes = $rawClasses->map(function (array $cls) use ($assignmentsByClass, $studentsByClass, $activeYear) {
             $subjectsCount = $assignmentsByClass->get($cls['id'], collect())
                 ->pluck('subject_id')
                 ->unique()
                 ->count();
 
-            $studentsCount = $this->mdm->getClassStudents($cls['id'])->count();
+            $studentsCount = $studentsByClass->get($cls['id'], collect())->count();
 
             return [
                 'id' => $cls['id'],

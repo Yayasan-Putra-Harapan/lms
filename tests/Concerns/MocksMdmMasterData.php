@@ -198,6 +198,16 @@ trait MocksMdmMasterData
             $mock->shouldReceive('getClassStudents')
                 ->andReturnUsing(fn (int $kelasId): Collection => collect($classStudents[$kelasId] ?? []));
 
+            $mock->shouldReceive('getClassStudentsBatch')
+                ->andReturnUsing(function (array $kelasIds) use ($classStudents): Collection {
+                    $results = collect();
+                    foreach ($kelasIds as $id) {
+                        $results->put((int) $id, collect($classStudents[(int) $id] ?? []));
+                    }
+
+                    return $results;
+                });
+
             $mock->shouldReceive('getStudentClasses')
                 ->andReturnUsing(function (int $siswaId, ?int $academicYearId = null) use ($classes, $classStudents): Collection {
                     return $classes->filter(function (array $cls) use ($siswaId, $academicYearId, $classStudents): bool {

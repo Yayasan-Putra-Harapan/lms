@@ -28,19 +28,21 @@ class AttendanceController extends Controller
         $user = $request->user();
         $teacherId = $user->mdmTeacherId();
         $activeYear = $this->mdm->getActiveAcademicYear();
-        $allClasses = $this->mdm->getClasses();
+        $allClasses = $this->mdm->getClasses(null, $activeYear['id'] ?? null);
 
         $homeroomClass = $allClasses->firstWhere('homeroom_teacher_id', $teacherId);
 
         if (! $homeroomClass) {
-            $allSchoolClasses = $allClasses
-                ->where('school_id', $user->school_id)
+            $schoolClasses = $allClasses->where('school_id', $user->school_id)->values();
+            $studentsByClass = $this->mdm->getClassStudentsBatch($schoolClasses->pluck('id')->all());
+
+            $allSchoolClasses = $schoolClasses
                 ->map(fn (array $cls): array => [
                     'id' => $cls['id'],
                     'name' => $cls['name'],
                     'level' => $cls['level'],
                     'homeroom_teacher' => $cls['homeroom_teacher_name'] ?? 'Belum Ditentukan',
-                    'students_count' => $this->mdm->getClassStudents($cls['id'])->count(),
+                    'students_count' => $studentsByClass->get($cls['id'], collect())->count(),
                 ])
                 ->values();
 

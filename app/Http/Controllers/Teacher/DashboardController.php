@@ -24,7 +24,7 @@ class DashboardController extends Controller
         $teacherId = $user->mdmTeacherId();
 
         $activeAcademicYear = $this->mdm->getActiveAcademicYear();
-        $allClasses = $this->mdm->getClasses();
+        $allClasses = $this->mdm->getClasses(null, $activeAcademicYear['id'] ?? null);
         $classesMap = $allClasses->keyBy('id');
         $subjectsMap = $this->mdm->getSubjects()->keyBy('id');
 

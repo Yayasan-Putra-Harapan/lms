@@ -28,7 +28,7 @@ class DashboardController extends Controller
 
         $activeAcademicYear = $this->mdm->getActiveAcademicYear();
         $allUnits = $this->mdm->getUnits(onlyActive: true);
-        $allClasses = $this->mdm->getClasses();
+        $allClasses = $this->mdm->getClasses(null, $activeAcademicYear['id'] ?? null);
         $allSubjects = $this->mdm->getSubjects();
         $allTeachers = $this->mdm->getTeachers();
 
@@ -110,7 +110,9 @@ class DashboardController extends Controller
             ? $allClasses->where('school_id', $selectedSchoolId)->values()
             : $allClasses;
 
-        $recentClasses = $scopedClasses->map(function (array $cls) {
+        $studentsByClass = $this->mdm->getClassStudentsBatch($scopedClasses->pluck('id')->all());
+
+        $recentClasses = $scopedClasses->map(function (array $cls) use ($studentsByClass): array {
             return [
                 'id' => $cls['id'],
                 'name' => $cls['name'],
@@ -118,7 +120,7 @@ class DashboardController extends Controller
                 'school_id' => $cls['school_id'],
                 'school_name' => $cls['school_name'],
                 'homeroom_teacher' => $cls['homeroom_teacher_name'] ?? 'Belum ditentukan',
-                'students_count' => $this->mdm->getClassStudents($cls['id'])->count(),
+                'students_count' => $studentsByClass->get($cls['id'], collect())->count(),
             ];
         })->values();
 
