@@ -30,6 +30,8 @@ class ExamController extends Controller
      */
     public function index(Request $request): Response
     {
+        $this->mdm->syncClassSubjectTeachers();
+
         $user = $request->user();
         $teacherId = $user->mdmTeacherId();
         $classesMap = $this->mdm->getClasses()->keyBy('id');
@@ -101,6 +103,8 @@ class ExamController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        $this->mdm->syncClassSubjectTeachers();
+
         $user = $request->user();
 
         $validated = $request->validate([
@@ -154,6 +158,8 @@ class ExamController extends Controller
      */
     public function show(Request $request, Exam $exam): Response
     {
+        $this->mdm->syncClassSubjectTeachers();
+
         $user = $request->user();
         $teacherId = $user->mdmTeacherId();
         if ($exam->classSubjectTeacher->teacher_id !== $teacherId) {
@@ -325,6 +331,8 @@ class ExamController extends Controller
      */
     public function attachQuestions(Request $request, Exam $exam): RedirectResponse
     {
+        $this->mdm->syncClassSubjectTeachers();
+
         $user = $request->user();
         if ($exam->classSubjectTeacher->teacher_id !== $user->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
@@ -352,6 +360,8 @@ class ExamController extends Controller
      */
     public function drawRandomQuestions(Request $request, Exam $exam): RedirectResponse
     {
+        $this->mdm->syncClassSubjectTeachers();
+
         $user = $request->user();
         if ($exam->classSubjectTeacher->teacher_id !== $user->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');

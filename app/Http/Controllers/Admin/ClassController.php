@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ClassSubjectTeacher;
 use App\Services\Mdm\MdmMasterDataService;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -38,6 +37,8 @@ class ClassController extends Controller
                 'jenjang' => $u['jenjang'],
             ])
             ->values();
+
+        $this->mdm->syncClassSubjectTeachers();
 
         $rawClasses = $this->mdm->getClasses($selectedSchoolId, $activeYear['id'] ?? null);
         $classIds = $rawClasses->pluck('id')->all();
@@ -110,6 +111,8 @@ class ClassController extends Controller
             abort(403, 'Anda tidak berwenang mengakses detail rombel di luar unit sekolah Anda.');
         }
 
+        $this->mdm->syncClassSubjectTeachers();
+
         $enrolledStudents = $this->mdm->getClassStudents($class)->values()->map(fn (array $s, int $idx): array => [
             'no' => $idx + 1,
             'id' => $s['id'],
@@ -178,87 +181,5 @@ class ClassController extends Controller
             'availableSubjects' => $availableSubjects,
             'isYayasanAdmin' => $isYayasanAdmin,
         ]);
-    }
-
-    /**
-     * Assign or update a subject and teacher for the class.
-     */
-    public function assignSubject(Request $request, int $class): RedirectResponse
-    {
-        $currentUser = $request->user();
-        $isYayasanAdmin = $currentUser->isYayasanAdmin();
-
-        $classData = $this->mdm->findClass($class);
-        if (! $classData) {
-            abort(404, 'Rombel kelas tidak ditemukan.');
-        }
-
-        if (! $isYayasanAdmin && $classData['school_id'] !== (int) $currentUser->school_id) {
-            abort(403, 'Anda tidak berwenang mengelola mata pelajaran rombel di luar unit sekolah Anda.');
-        }
-
-        $validated = $request->validate([
-            'subject_id' => ['required', 'integer'],
-            'teacher_id' => ['required', 'integer'],
-        ], [
-            'subject_id.required' => 'Mata pelajaran wajib dipilih.',
-            'teacher_id.required' => 'Guru pengampu wajib dipilih.',
-        ]);
-
-        $subject = $this->mdm->findSubject((int) $validated['subject_id']);
-        if (! $subject || $subject['school_id'] !== $classData['school_id']) {
-            return back()->with('error', 'Mata pelajaran tidak valid atau bukan berasal dari unit sekolah yang sama.');
-        }
-
-        $teacher = $this->mdm->findTeacher((int) $validated['teacher_id']);
-        if (! $teacher || $teacher['school_id'] !== $classData['school_id']) {
-            return back()->with('error', 'Guru pengampu tidak valid atau bukan berasal dari unit sekolah yang sama.');
-        }
-
-        $existing = ClassSubjectTeacher::where('student_class_id', $classData['id'])
-            ->where('subject_id', $subject['id'])
-            ->first();
-
-        if ($existing) {
-            $existing->update(['teacher_id' => $teacher['id']]);
-            $message = "Guru pengampu {$subject['name']} di {$classData['name']} berhasil diperbarui menjadi {$teacher['name']}.";
-        } else {
-            ClassSubjectTeacher::create([
-                'student_class_id' => $classData['id'],
-                'subject_id' => $subject['id'],
-                'teacher_id' => $teacher['id'],
-            ]);
-            $message = "Mata pelajaran {$subject['name']} dengan pengampu {$teacher['name']} berhasil ditambahkan ke {$classData['name']}.";
-        }
-
-        return redirect()->back()->with('success', $message);
-    }
-
-    /**
-     * Remove a subject assignment from the class.
-     */
-    public function removeSubject(Request $request, int $class, ClassSubjectTeacher $assignment): RedirectResponse
-    {
-        $currentUser = $request->user();
-        $isYayasanAdmin = $currentUser->isYayasanAdmin();
-
-        $classData = $this->mdm->findClass($class);
-        if (! $classData) {
-            abort(404, 'Rombel kelas tidak ditemukan.');
-        }
-
-        if (! $isYayasanAdmin && $classData['school_id'] !== (int) $currentUser->school_id) {
-            abort(403, 'Anda tidak berwenang menghapus mata pelajaran rombel di luar unit sekolah Anda.');
-        }
-
-        if ($assignment->student_class_id !== $classData['id']) {
-            abort(404, 'Penugasan mata pelajaran tidak ditemukan di rombel ini.');
-        }
-
-        $subject = $this->mdm->findSubject($assignment->subject_id);
-        $subjectName = $subject['name'] ?? 'Mata pelajaran';
-        $assignment->delete();
-
-        return redirect()->back()->with('success', "{$subjectName} berhasil dihapus dari rombel {$classData['name']}.");
     }
 }

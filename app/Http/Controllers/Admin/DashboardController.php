@@ -26,6 +26,8 @@ class DashboardController extends Controller
         $user = $request->user();
         $isYayasanAdmin = $user->isYayasanAdmin();
 
+        $this->mdm->syncClassSubjectTeachers();
+
         $activeAcademicYear = $this->mdm->getActiveAcademicYear();
         $allUnits = $this->mdm->getUnits(onlyActive: true);
         $allClasses = $this->mdm->getClasses(null, $activeAcademicYear['id'] ?? null);

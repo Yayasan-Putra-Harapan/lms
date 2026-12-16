@@ -70,35 +70,61 @@ class MdmApiClient
 
     /**
      * Fetch all paginated items from a Laravel Resource Collection endpoint.
+     * Fetches page 1 first to read `meta.last_page`, then fetches remaining pages in parallel batches.
      *
      * @param  array<string, mixed>  $query
      * @return array<int, array<string, mixed>>
      *
      * @throws RequestException
      */
-    public function fetchAllPages(string $endpoint, array $query = []): array
+    public function fetchAllPages(string $endpoint, array $query = [], int $batchSize = 6): array
     {
-        $allItems = [];
-        $page = 1;
-        $lastPage = 1;
+        $firstPayload = $this->get($endpoint, array_merge($query, ['page' => 1]));
+        $allItems = $this->extractDataItems($firstPayload);
+        $lastPage = (int) ($firstPayload['meta']['last_page'] ?? 1);
 
-        do {
-            $payload = $this->get($endpoint, array_merge($query, ['page' => $page]));
-            $items = $payload['data'] ?? [];
+        if ($lastPage <= 1) {
+            return $allItems;
+        }
 
-            if (is_array($items)) {
-                foreach ($items as $item) {
-                    if (is_array($item)) {
-                        $allItems[] = $item;
-                    }
-                }
+        foreach (array_chunk(range(2, $lastPage), max(1, $batchSize)) as $chunk) {
+            $endpoints = [];
+            foreach ($chunk as $page) {
+                $endpoints[$page] = $endpoint.'?'.http_build_query(array_merge($query, ['page' => $page]));
             }
 
-            $lastPage = (int) ($payload['meta']['last_page'] ?? 1);
-            $page++;
-        } while ($page <= $lastPage);
+            $responses = $this->getPool($endpoints);
+
+            foreach ($chunk as $page) {
+                $payload = $responses[$page] ?? $this->get($endpoint, array_merge($query, ['page' => $page]));
+                foreach ($this->extractDataItems($payload) as $item) {
+                    $allItems[] = $item;
+                }
+            }
+        }
 
         return $allItems;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<int, array<string, mixed>>
+     */
+    protected function extractDataItems(array $payload): array
+    {
+        $items = $payload['data'] ?? [];
+        if (! is_array($items)) {
+            return [];
+        }
+
+        $result = [];
+        foreach ($items as $item) {
+            if (is_array($item)) {
+                $result[] = $item;
+            }
+        }
+
+        return $result;
     }
 
     /**

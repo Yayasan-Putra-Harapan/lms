@@ -27,19 +27,44 @@ class LearningController extends Controller
     {
         $user = $request->user();
         $teacherId = $user->mdmTeacherId();
+        $this->mdm->syncClassSubjectTeachers();
+
         $activeYear = $this->mdm->getActiveAcademicYear();
 
         $classesMap = $this->mdm->getClasses()->keyBy('id');
         $subjectsMap = $this->mdm->getSubjects()->keyBy('id');
 
+        $dayOrder = [
+            'senin' => 1,
+            'selasa' => 2,
+            'rabu' => 3,
+            'kamis' => 4,
+            'jumat' => 5,
+            'sabtu' => 6,
+            'minggu' => 7,
+        ];
+
+        $schedulesByCourse = $this->mdm->getSchedules($teacherId, $activeYear['id'] ?? null)
+            ->sortBy(fn (array $s): string => sprintf('%02d-%s', $dayOrder[$s['hari']] ?? 99, $s['jam_mulai']))
+            ->groupBy(fn (array $s): string => "{$s['kelas_id']}:{$s['mata_pelajaran_id']}");
+
         $courses = ClassSubjectTeacher::where('teacher_id', $teacherId)
             ->get()
-            ->map(function (ClassSubjectTeacher $cst) use ($classesMap, $subjectsMap) {
+            ->map(function (ClassSubjectTeacher $cst) use ($classesMap, $subjectsMap, $schedulesByCourse) {
                 $cls = $classesMap->get($cst->student_class_id);
                 $sub = $subjectsMap->get($cst->subject_id);
                 $topicsCount = CourseTopic::where('class_subject_teacher_id', $cst->id)->count();
                 $assignmentsCount = Assignment::whereHas('courseTopic', fn ($q) => $q->where('class_subject_teacher_id', $cst->id))->count();
                 $studentsCount = $this->mdm->getClassStudents($cst->student_class_id)->count();
+                $courseSchedules = $schedulesByCourse
+                    ->get("{$cst->student_class_id}:{$cst->subject_id}", collect())
+                    ->map(fn (array $s): array => [
+                        'day' => $s['hari_label'],
+                        'time' => "{$s['jam_mulai']} - {$s['jam_selesai']}",
+                        'room' => $s['room_name'],
+                    ])
+                    ->values()
+                    ->all();
 
                 return [
                     'id' => $cst->id,
@@ -53,6 +78,7 @@ class LearningController extends Controller
                     'students_count' => $studentsCount,
                     'topics_count' => $topicsCount,
                     'assignments_count' => $assignmentsCount,
+                    'schedules' => $courseSchedules,
                 ];
             });
 

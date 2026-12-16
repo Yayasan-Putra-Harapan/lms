@@ -300,4 +300,20 @@ class StudentLearningAndAssignmentTest extends TestCase
                 ->where('topics.0.assignments.0.is_submitted', true)
             );
     }
+
+    public function test_student_can_view_live_mdm_class_schedule(): void
+    {
+        $this->actingAs($this->student)
+            ->get(route('student.schedule.index'))
+            ->assertStatus(200)
+            ->assertInertia(fn ($page) => $page
+                ->component('Student/Schedule/Index')
+                ->where('hasEnrollment', true)
+                ->where('studentClass.name', '7A')
+                ->has('schedules', 1)
+                ->where('schedules.0.subject', 'Matematika')
+                ->where('schedules.0.day', 'Senin')
+                ->where('schedules.0.time', '07:00 - 08:20')
+            );
+    }
 }

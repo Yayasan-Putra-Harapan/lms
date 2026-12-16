@@ -25,6 +25,8 @@ class CourseController extends Controller
      */
     public function index(Request $request): Response
     {
+        $this->mdm->syncClassSubjectTeachers();
+
         $user = $request->user();
         $studentId = $user->mdmStudentId();
         $classes = $this->mdm->getStudentClasses($studentId);
@@ -74,6 +76,8 @@ class CourseController extends Controller
      */
     public function show(Request $request, ClassSubjectTeacher $course): Response
     {
+        $this->mdm->syncClassSubjectTeachers();
+
         $user = $request->user();
         $studentId = $user->mdmStudentId();
         $this->authorizeStudentCourse($studentId, $course);
@@ -181,6 +185,8 @@ class CourseController extends Controller
      */
     public function showAssignment(Request $request, Assignment $assignment): Response
     {
+        $this->mdm->syncClassSubjectTeachers();
+
         $user = $request->user();
         $studentId = $user->mdmStudentId();
         $course = $assignment->courseTopic->classSubjectTeacher;
@@ -231,6 +237,8 @@ class CourseController extends Controller
      */
     public function submitAssignment(Request $request, Assignment $assignment): RedirectResponse
     {
+        $this->mdm->syncClassSubjectTeachers();
+
         $user = $request->user();
         $studentId = $user->mdmStudentId();
         $course = $assignment->courseTopic->classSubjectTeacher;
@@ -307,6 +315,8 @@ class CourseController extends Controller
      */
     public function toggleAssignmentCompletion(Request $request, Assignment $assignment): RedirectResponse
     {
+        $this->mdm->syncClassSubjectTeachers();
+
         $user = $request->user();
         $studentId = $user->mdmStudentId();
         $course = $assignment->courseTopic->classSubjectTeacher;
@@ -350,6 +360,8 @@ class CourseController extends Controller
      */
     public function downloadAssignmentFile(Request $request, Assignment $assignment): mixed
     {
+        $this->mdm->syncClassSubjectTeachers();
+
         $user = $request->user();
         $course = $assignment->courseTopic->classSubjectTeacher;
         $this->authorizeStudentCourse($user->mdmStudentId(), $course);

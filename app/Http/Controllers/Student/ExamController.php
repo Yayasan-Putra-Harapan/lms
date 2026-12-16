@@ -29,6 +29,8 @@ class ExamController extends Controller
      */
     public function index(Request $request): Response
     {
+        $this->mdm->syncClassSubjectTeachers();
+
         $user = $request->user();
         $studentId = $user->mdmStudentId();
         $classIds = $this->mdm->getStudentClasses($studentId)->pluck('id')->all();
@@ -82,6 +84,8 @@ class ExamController extends Controller
      */
     public function start(Request $request, Exam $exam): RedirectResponse
     {
+        $this->mdm->syncClassSubjectTeachers();
+
         $user = $request->user();
         $studentId = $user->mdmStudentId();
         $this->authorizeStudentAccess($studentId, $exam);
@@ -143,6 +147,8 @@ class ExamController extends Controller
      */
     public function attempt(Request $request, Exam $exam): Response|RedirectResponse
     {
+        $this->mdm->syncClassSubjectTeachers();
+
         $user = $request->user();
         $studentId = $user->mdmStudentId();
         $this->authorizeStudentAccess($studentId, $exam);
@@ -235,6 +241,8 @@ class ExamController extends Controller
      */
     public function saveAnswer(Request $request, Exam $exam): JsonResponse
     {
+        $this->mdm->syncClassSubjectTeachers();
+
         $user = $request->user();
         $attempt = ExamAttempt::where('exam_id', $exam->id)
             ->where('student_id', $user->mdmStudentId())
@@ -274,6 +282,8 @@ class ExamController extends Controller
      */
     public function submit(Request $request, Exam $exam): RedirectResponse
     {
+        $this->mdm->syncClassSubjectTeachers();
+
         $user = $request->user();
         $attempt = ExamAttempt::where('exam_id', $exam->id)
             ->where('student_id', $user->mdmStudentId())

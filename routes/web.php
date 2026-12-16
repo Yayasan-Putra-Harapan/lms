@@ -12,6 +12,7 @@ use App\Http\Controllers\Student\AttendanceController as StudentAttendanceContro
 use App\Http\Controllers\Student\CourseController as StudentCourseController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
 use App\Http\Controllers\Student\ExamController as StudentExamController;
+use App\Http\Controllers\Student\ScheduleController as StudentScheduleController;
 use App\Http\Controllers\Teacher\AssignmentController;
 use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceController;
 use App\Http\Controllers\Teacher\DashboardController as TeacherDashboardController;
@@ -66,11 +67,9 @@ Route::middleware(['auth'])->group(function () {
         // Data Guru (Read-only dari MDM)
         Route::get('/teachers', [AdminTeacherController::class, 'index'])->name('teachers.index');
 
-        // Rombel / Kelas & Plotting Mapel (Data kelas & siswa read-only dari MDM)
+        // Rombel / Kelas & Plotting Mapel (Read-only dari MDM)
         Route::get('/classes', [AdminClassController::class, 'index'])->name('classes.index');
         Route::get('/classes/{class}', [AdminClassController::class, 'show'])->name('classes.show');
-        Route::post('/classes/{class}/assignments', [AdminClassController::class, 'assignSubject'])->name('classes.assignments.store');
-        Route::delete('/classes/{class}/assignments/{assignment}', [AdminClassController::class, 'removeSubject'])->name('classes.assignments.destroy');
 
         // Mata Pelajaran (Read-only dari MDM)
         Route::get('/subjects', [AdminSubjectController::class, 'index'])->name('subjects.index');
@@ -135,7 +134,7 @@ Route::middleware(['auth'])->group(function () {
     // Siswa
     Route::middleware('role:student')->prefix('student')->name('student.')->group(function () {
         Route::get('/dashboard', [StudentDashboardController::class, 'index'])->name('dashboard');
-        Route::inertia('/schedule', 'Student/Schedule/Index')->name('schedule.index');
+        Route::get('/schedule', [StudentScheduleController::class, 'index'])->name('schedule.index');
         Route::get('/attendance', [StudentAttendanceController::class, 'index'])->name('attendance.index');
 
         // Mata Pelajaran & Tugas

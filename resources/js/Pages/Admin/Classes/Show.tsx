@@ -384,19 +384,10 @@ export default function AdminClassShow({
                   Daftar Mata Pelajaran & Tenaga Pendidik Pengampu
                 </h3>
                 <p className="text-[11px] text-muted-foreground">
-                  Plotting mata pelajaran dan guru yang aktif mengajar di {classData.name} semester ini
+                  Plotting mata pelajaran dan guru yang aktif mengajar di {classData.name} semester ini (sumber data MDM)
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <Button
-                  size="xs"
-                  variant="default"
-                  onClick={() => handleOpenAssignModal()}
-                  leftIcon={<Plus className="size-3.5" />}
-                  className="text-xs font-medium"
-                >
-                  Tetapkan Mapel & Pengampu
-                </Button>
                 <Link href="/admin/teachers">
                   <Button size="xs" variant="outline" className="text-xs">
                     Lihat Beban Guru &rarr;
@@ -414,14 +405,13 @@ export default function AdminClassShow({
                     <TableHead className="w-32">Kode Mapel</TableHead>
                     <TableHead>Guru Pengampu</TableHead>
                     <TableHead className="w-28 text-center">Status</TableHead>
-                    <TableHead className="w-40 text-right">Aksi</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {subjectPagination.paginatedItems.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={6} className="text-center py-8 text-xs text-muted-foreground">
-                        Belum ada mata pelajaran dan guru yang ditugaskan untuk kelas ini. Klik tombol "Tetapkan Mapel & Pengampu" untuk menambahkan.
+                      <TableCell colSpan={5} className="text-center py-8 text-xs text-muted-foreground">
+                        Belum ada mata pelajaran dan guru yang diplotting di MDM untuk kelas ini.
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -446,29 +436,6 @@ export default function AdminClassShow({
                             <CheckCircle2 className="size-3" />
                             Aktif Diajar
                           </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-2.5">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenAssignModal(ts)}
-                              className="text-xs text-primary hover:underline font-medium inline-flex items-center gap-1 cursor-pointer"
-                              title="Ubah guru pengampu"
-                            >
-                              <Pencil className="size-3" />
-                              Ganti Guru
-                            </button>
-                            <span className="text-border">|</span>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveSubject(ts.id, ts.subject_name)}
-                              className="text-xs text-destructive hover:underline font-medium inline-flex items-center gap-1 cursor-pointer"
-                              title="Hapus mapel dari kelas"
-                            >
-                              <Trash2 className="size-3" />
-                              Hapus
-                            </button>
-                          </div>
                         </TableCell>
                       </TableRow>
                     ))

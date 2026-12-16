@@ -148,6 +148,27 @@ trait MocksMdmMasterData
             301 => [],
         ];
 
+        $schedules = collect($overrides['schedules'] ?? [
+            [
+                'id' => 1,
+                'kelas_id' => 300,
+                'tahun_ajaran_id' => 1,
+                'mata_pelajaran_id' => 10,
+                'subject_name' => 'Matematika',
+                'subject_code' => 'MTK-SMP',
+                'guru_id' => 100,
+                'teacher_name' => 'Budi Santoso, S.Pd',
+                'ruang_id' => 1,
+                'room_name' => 'Ruang 7A',
+                'hari' => 'senin',
+                'hari_label' => 'Senin',
+                'jam_ke' => 1,
+                'jam_mulai' => '07:00',
+                'jam_selesai' => '08:20',
+                'is_aktif' => true,
+            ],
+        ]);
+
         $this->mock(MdmMasterDataService::class, function ($mock) use (
             $units,
             $academicYears,
@@ -155,7 +176,8 @@ trait MocksMdmMasterData
             $teachers,
             $students,
             $classes,
-            $classStudents
+            $classStudents,
+            $schedules
         ): void {
             $mock->shouldReceive('getUnits')
                 ->andReturnUsing(fn (bool $onlyActive = false): Collection => $onlyActive ? $units->where('is_aktif', true)->values() : $units);
@@ -221,6 +243,17 @@ trait MocksMdmMasterData
 
             $mock->shouldReceive('findUserById')->andReturn(null);
             $mock->shouldReceive('clearCache')->andReturnNull();
+            $mock->shouldReceive('getGuruMapel')->andReturn(collect($overrides['guru_mapel'] ?? []));
+            $mock->shouldReceive('syncClassSubjectTeachers')->andReturnNull();
+            $mock->shouldReceive('getClassSchedule')
+                ->andReturnUsing(fn (int $kelasId): Collection => $schedules->where('kelas_id', $kelasId)->values());
+            $mock->shouldReceive('getSchedules')
+                ->andReturnUsing(function (?int $guruId = null, ?int $academicYearId = null) use ($schedules): Collection {
+                    return $schedules
+                        ->when($guruId, fn (Collection $c) => $c->where('guru_id', $guruId))
+                        ->when($academicYearId, fn (Collection $c) => $c->where('tahun_ajaran_id', $academicYearId))
+                        ->values();
+                });
         });
     }
 }

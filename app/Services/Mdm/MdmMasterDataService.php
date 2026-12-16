@@ -2,6 +2,7 @@
 
 namespace App\Services\Mdm;
 
+use App\Models\ClassSubjectTeacher;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -463,6 +464,166 @@ class MdmMasterDataService
         });
 
         return collect($classes);
+    }
+
+    /**
+     * Fetch teacher-subject-class plotting from MDM `/v1/guru-mapel`.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function getGuruMapel(?int $unitId = null, ?int $academicYearId = null, bool $onlyActive = true): Collection
+    {
+        $items = $this->rememberMemo('guru_mapel', function (): array {
+            $raw = $this->safeFetchAll('/v1/guru-mapel');
+
+            return collect($raw)->map(fn (array $gm): array => [
+                'id' => (int) ($gm['id'] ?? 0),
+                'kelas_id' => (int) ($gm['kelas_id'] ?? 0),
+                'mata_pelajaran_id' => (int) ($gm['mata_pelajaran_id'] ?? 0),
+                'guru_id' => (int) ($gm['guru_id'] ?? 0),
+                'tahun_ajaran_id' => isset($gm['tahun_ajaran_id']) ? (int) $gm['tahun_ajaran_id'] : null,
+                'school_id' => isset($gm['kelas']['unit_id'])
+                    ? (int) $gm['kelas']['unit_id']
+                    : (isset($gm['mata_pelajaran']['unit_id']) ? (int) $gm['mata_pelajaran']['unit_id'] : null),
+                'is_aktif' => (bool) ($gm['is_aktif'] ?? true),
+                'keterangan' => $gm['keterangan'] ?? null,
+            ])->filter(fn (array $gm): bool => $gm['kelas_id'] > 0 && $gm['mata_pelajaran_id'] > 0 && $gm['guru_id'] > 0)
+                ->values()
+                ->all();
+        });
+
+        return collect($items)
+            ->when($onlyActive, fn (Collection $c) => $c->where('is_aktif', true))
+            ->when($unitId, fn (Collection $c) => $c->where('school_id', $unitId))
+            ->when($academicYearId, fn (Collection $c) => $c->where('tahun_ajaran_id', $academicYearId))
+            ->values();
+    }
+
+    /**
+     * Non-destructively ensure active MDM `/v1/guru-mapel` allocations exist in `class_subject_teacher`.
+     * Runs at most once per MDM cache version to keep LMS course IDs stable and avoid repeated DB writes.
+     */
+    public function syncClassSubjectTeachers(): void
+    {
+        $this->rememberMemo('cst_synced', function (): bool {
+            $activeYear = $this->getActiveAcademicYear();
+            $allocations = $this->getGuruMapel(null, $activeYear['id'] ?? null, onlyActive: true);
+
+            if ($allocations->isEmpty()) {
+                return true;
+            }
+
+            $existing = ClassSubjectTeacher::query()
+                ->get(['student_class_id', 'subject_id', 'teacher_id'])
+                ->map(fn (ClassSubjectTeacher $r): string => "{$r->student_class_id}:{$r->subject_id}:{$r->teacher_id}")
+                ->flip();
+
+            $now = now();
+            $toInsert = [];
+
+            foreach ($allocations as $gm) {
+                $composite = "{$gm['kelas_id']}:{$gm['mata_pelajaran_id']}:{$gm['guru_id']}";
+                if ($existing->has($composite)) {
+                    continue;
+                }
+
+                $existing->put($composite, true);
+                $toInsert[] = [
+                    'student_class_id' => $gm['kelas_id'],
+                    'subject_id' => $gm['mata_pelajaran_id'],
+                    'teacher_id' => $gm['guru_id'],
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+
+            if ($toInsert !== []) {
+                foreach (array_chunk($toInsert, 200) as $chunk) {
+                    ClassSubjectTeacher::insertOrIgnore($chunk);
+                }
+            }
+
+            return true;
+        });
+    }
+
+    /**
+     * Fetch lesson schedules for a specific class from MDM `/v1/kelas/{id}/jadwal`.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function getClassSchedule(int $kelasId, bool $onlyActive = true): Collection
+    {
+        if ($kelasId <= 0) {
+            return collect();
+        }
+
+        $items = $this->rememberMemo("class_schedule:{$kelasId}", function () use ($kelasId): array {
+            $raw = $this->safeFetchAll("/v1/kelas/{$kelasId}/jadwal");
+
+            return collect($raw)
+                ->map(fn (array $item): array => $this->mapScheduleItem($item))
+                ->filter(fn (array $s): bool => $s['id'] > 0)
+                ->values()
+                ->all();
+        });
+
+        return collect($items)
+            ->when($onlyActive, fn (Collection $c) => $c->where('is_aktif', true))
+            ->values();
+    }
+
+    /**
+     * Fetch lesson schedules from MDM `/v1/jadwal-pelajaran`, optionally filtered by teacher or academic year.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function getSchedules(?int $guruId = null, ?int $academicYearId = null, bool $onlyActive = true): Collection
+    {
+        $items = $this->rememberMemo('schedules', function (): array {
+            $raw = $this->safeFetchAll('/v1/jadwal-pelajaran');
+
+            return collect($raw)
+                ->map(fn (array $item): array => $this->mapScheduleItem($item))
+                ->filter(fn (array $s): bool => $s['id'] > 0)
+                ->values()
+                ->all();
+        });
+
+        return collect($items)
+            ->when($onlyActive, fn (Collection $c) => $c->where('is_aktif', true))
+            ->when($guruId, fn (Collection $c) => $c->where('guru_id', $guruId))
+            ->when($academicYearId, fn (Collection $c) => $c->where('tahun_ajaran_id', $academicYearId))
+            ->values();
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     * @return array<string, mixed>
+     */
+    protected function mapScheduleItem(array $item): array
+    {
+        $jamMulai = substr((string) ($item['jam_mulai'] ?? ''), 0, 5);
+        $jamSelesai = substr((string) ($item['jam_selesai'] ?? ''), 0, 5);
+
+        return [
+            'id' => (int) ($item['id'] ?? 0),
+            'kelas_id' => (int) ($item['kelas_id'] ?? 0),
+            'tahun_ajaran_id' => isset($item['tahun_ajaran_id']) ? (int) $item['tahun_ajaran_id'] : null,
+            'mata_pelajaran_id' => (int) ($item['mata_pelajaran_id'] ?? 0),
+            'subject_name' => (string) ($item['mata_pelajaran']['nama_mapel'] ?? '-'),
+            'subject_code' => (string) ($item['mata_pelajaran']['kode_mapel'] ?? '-'),
+            'guru_id' => (int) ($item['guru_id'] ?? 0),
+            'teacher_name' => (string) ($item['guru']['nama'] ?? '-'),
+            'ruang_id' => isset($item['ruang_id']) ? (int) $item['ruang_id'] : null,
+            'room_name' => (string) ($item['ruang']['nama_ruang'] ?? '-'),
+            'hari' => strtolower((string) ($item['hari'] ?? '')),
+            'hari_label' => (string) ($item['hari_label'] ?? ucfirst((string) ($item['hari'] ?? ''))),
+            'jam_ke' => isset($item['jam_ke']) ? (int) $item['jam_ke'] : null,
+            'jam_mulai' => $jamMulai,
+            'jam_selesai' => $jamSelesai,
+            'is_aktif' => (bool) ($item['is_aktif'] ?? true),
+        ];
     }
 
     /**

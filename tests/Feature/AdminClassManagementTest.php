@@ -5,7 +5,10 @@ namespace Tests\Feature;
 use App\Enums\UserRole;
 use App\Models\ClassSubjectTeacher;
 use App\Models\User;
+use App\Services\Mdm\MdmApiClient;
+use App\Services\Mdm\MdmMasterDataService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\MocksMdmMasterData;
 use Tests\TestCase;
@@ -86,29 +89,74 @@ class AdminClassManagementTest extends TestCase
         );
     }
 
-    public function test_admin_can_assign_and_remove_subject_teacher_for_class(): void
+    public function test_admin_plotting_routes_are_disabled_because_plotting_comes_from_mdm(): void
     {
         $adminSmp = User::factory()->create([
             'role' => UserRole::SchoolAdmin,
             'school_id' => 2,
         ]);
 
-        $response = $this->actingAs($adminSmp)->post('/admin/classes/300/assignments', [
-            'subject_id' => 10,
-            'teacher_id' => 100,
+        $this->actingAs($adminSmp)
+            ->post('/admin/classes/300/assignments', [
+                'subject_id' => 10,
+                'teacher_id' => 100,
+            ])
+            ->assertStatus(404);
+    }
+
+    public function test_mdm_guru_mapel_syncs_non_destructively_to_class_subject_teacher(): void
+    {
+        config([
+            'services.mdm.base_url' => 'https://mdm.example.test/api',
+            'services.mdm.token' => 'test-token',
         ]);
 
-        $response->assertRedirect();
-        $response->assertSessionHas('success');
+        Http::fake([
+            'https://mdm.example.test/api/v1/tahun-ajaran*' => Http::response([
+                'data' => [
+                    ['id' => 5, 'kode' => '2026', 'nama' => '2026/2027', 'semester' => 'ganjil', 'is_aktif' => true],
+                ],
+                'meta' => ['last_page' => 1],
+            ], 200),
+            'https://mdm.example.test/api/v1/guru-mapel*' => Http::response([
+                'data' => [
+                    [
+                        'id' => 1,
+                        'kelas_id' => 163,
+                        'mata_pelajaran_id' => 27,
+                        'guru_id' => 23,
+                        'tahun_ajaran_id' => 5,
+                        'is_aktif' => true,
+                        'kelas' => ['unit_id' => 4],
+                    ],
+                    [
+                        'id' => 2,
+                        'kelas_id' => 163,
+                        'mata_pelajaran_id' => 28,
+                        'guru_id' => 23,
+                        'tahun_ajaran_id' => 5,
+                        'is_aktif' => false,
+                        'kelas' => ['unit_id' => 4],
+                    ],
+                ],
+                'meta' => ['last_page' => 1],
+            ], 200),
+        ]);
 
-        $assignment = ClassSubjectTeacher::where('student_class_id', 300)
-            ->where('subject_id', 10)
-            ->firstOrFail();
+        $mdm = new MdmMasterDataService(app(MdmApiClient::class));
+        $mdm->clearCache();
+        $mdm->syncClassSubjectTeachers();
 
-        $this->assertEquals(100, $assignment->teacher_id);
+        $this->assertDatabaseHas('class_subject_teacher', [
+            'student_class_id' => 163,
+            'subject_id' => 27,
+            'teacher_id' => 23,
+        ]);
 
-        $deleteResponse = $this->actingAs($adminSmp)->delete("/admin/classes/300/assignments/{$assignment->id}");
-        $deleteResponse->assertRedirect();
-        $this->assertDatabaseMissing('class_subject_teacher', ['id' => $assignment->id]);
+        $this->assertDatabaseMissing('class_subject_teacher', [
+            'student_class_id' => 163,
+            'subject_id' => 28,
+            'teacher_id' => 23,
+        ]);
     }
 }

@@ -7,6 +7,7 @@ import {
   Users,
   FileText,
   Calendar,
+  Clock,
   Sparkles,
   ArrowRight,
   Plus,
@@ -29,6 +30,11 @@ interface CourseItem {
   students_count: number
   topics_count: number
   assignments_count: number
+  schedules?: Array<{
+    day: string
+    time: string
+    room: string
+  }>
 }
 
 interface TeacherLearningIndexProps {
@@ -37,6 +43,12 @@ interface TeacherLearningIndexProps {
     nama: string
     semester: string
   } | null
+}
+
+function formatClassBadgeName(className: string): string {
+  return className
+    .replace(/\s*\([^)]*(?:\d{4}|ganjil|genap)[^)]*\)\s*$/i, "")
+    .trim()
 }
 
 export default function TeacherLearningIndex({
@@ -80,9 +92,9 @@ export default function TeacherLearningIndex({
                 className="group block rounded-xl border border-border bg-card p-5 shadow-xs hover:border-primary/50 hover:shadow-sm transition-all cursor-pointer space-y-4"
               >
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <Badge variant="secondary" className="text-xs font-normal">
-                      {course.class_name}
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge variant="secondary" className="text-xs font-normal truncate max-w-[68%]">
+                      {formatClassBadgeName(course.class_name)}
                     </Badge>
                     <span className="inline-flex items-center gap-1 text-xs text-muted-foreground group-hover:text-primary transition-colors">
                       <span>Masuk Kelas</span>
@@ -98,6 +110,27 @@ export default function TeacherLearningIndex({
                       Kode: {course.subject_code} • Tingkat {course.class_level} • {course.school_name}
                     </p>
                   </div>
+
+                  {course.schedules && course.schedules.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {course.schedules.slice(0, 2).map((sch, idx) => (
+                        <span
+                          key={`${sch.day}-${sch.time}-${idx}`}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-muted/60 text-[11px] text-muted-foreground"
+                        >
+                          <Clock className="size-3 text-primary/80 shrink-0" />
+                          <span>
+                            {sch.day}, {sch.time}
+                          </span>
+                        </span>
+                      ))}
+                      {course.schedules.length > 2 && (
+                        <span className="text-[11px] text-muted-foreground">
+                          +{course.schedules.length - 2} jadwal
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   {/* Course stats */}
                   <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border/50 text-center">

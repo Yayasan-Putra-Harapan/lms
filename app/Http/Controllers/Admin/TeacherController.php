@@ -38,6 +38,8 @@ class TeacherController extends Controller
             ])
             ->values();
 
+        $this->mdm->syncClassSubjectTeachers();
+
         $allTeachers = $this->mdm->getTeachers($selectedSchoolId);
         $allClasses = $this->mdm->getClasses($selectedSchoolId);
         $allSubjects = $this->mdm->getSubjects($selectedSchoolId);

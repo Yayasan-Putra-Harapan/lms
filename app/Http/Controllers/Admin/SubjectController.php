@@ -37,6 +37,8 @@ class SubjectController extends Controller
             ])
             ->values();
 
+        $this->mdm->syncClassSubjectTeachers();
+
         $rawSubjects = $this->mdm->getSubjects($selectedSchoolId);
         $teachersMap = $this->mdm->getTeachers()->keyBy('id');
         $classesMap = $this->mdm->getClasses()->keyBy('id');
