@@ -76,6 +76,7 @@ class MdmMasterDataService
             $activeYear = $academicYears->firstWhere('is_aktif', true) ?? $academicYears->first();
             $subjects = $this->getSubjects();
             $teachers = $this->getTeachers();
+            $students = $this->getStudents();
             $allClasses = $this->getClasses();
             $activeClasses = $activeYear
                 ? $allClasses->where('academic_year_id', $activeYear['id'])->values()
@@ -126,6 +127,7 @@ class MdmMasterDataService
                     'academic_years' => $academicYears->count(),
                     'subjects' => $subjects->count(),
                     'teachers' => $teachers->count(),
+                    'students' => $students->count(),
                     'classes' => $allClasses->count(),
                     'active_classes' => $activeClasses->count(),
                     'guru_mapel' => $guruMapel->count(),

@@ -89,9 +89,17 @@ export default function StudentDashboard({
         <section className="rounded-2xl border border-border/80 bg-card p-6 shadow-xs space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-border/70">
             <div className="flex items-center gap-4">
-              <div className="size-14 rounded-2xl bg-brand-soft text-brand-deep dark:text-primary font-bold text-lg flex items-center justify-center shrink-0 ring-1 ring-primary/15">
-                {getInitials(user.name)}
-              </div>
+              {user.foto_url ? (
+                <img
+                  src={user.foto_url}
+                  alt={user.name}
+                  className="size-14 rounded-2xl object-cover border border-border shrink-0"
+                />
+              ) : (
+                <div className="size-14 rounded-2xl bg-brand-soft text-brand-deep dark:text-primary font-bold text-lg flex items-center justify-center shrink-0 ring-1 ring-primary/15">
+                  {getInitials(user.name)}
+                </div>
+              )}
               <div className="space-y-0.5 min-w-0">
                 <span className="text-xs text-muted-foreground block truncate">
                   NISN: {user.identifier || "-"}

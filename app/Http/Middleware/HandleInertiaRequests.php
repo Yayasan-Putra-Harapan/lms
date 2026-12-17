@@ -37,8 +37,20 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
-        $school = ($user && $user->school_id)
-            ? app(MdmMasterDataService::class)->findUnit((int) $user->school_id)
+        $mdm = $user ? app(MdmMasterDataService::class) : null;
+        $mdmProfile = null;
+
+        if ($user && $mdm) {
+            if ($user->isStudent() && $user->mdm_siswa_id) {
+                $mdmProfile = $mdm->findStudent((int) $user->mdm_siswa_id);
+            } elseif ($user->isTeacher() && $user->mdm_karyawan_id) {
+                $mdmProfile = $mdm->findTeacher((int) $user->mdm_karyawan_id);
+            }
+        }
+
+        $schoolId = $mdmProfile['school_id'] ?? $user?->school_id;
+        $school = ($user && $schoolId && $mdm)
+            ? $mdm->findUnit((int) $schoolId)
             : null;
 
         return [
@@ -46,14 +58,14 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $user ? [
                     'id' => $user->id,
-                    'name' => $user->name,
+                    'name' => $mdmProfile['name'] ?? $user->name,
                     'username' => $user->username,
                     'email' => $user->email,
                     'role' => $user->activeRole()?->value,
                     'available_roles' => $user->availableLmsRoles(),
-                    'identifier' => $user->identifier,
-                    'foto_url' => $user->foto_url,
-                    'school_id' => $user->school_id,
+                    'identifier' => $mdmProfile['nisn'] ?? $mdmProfile['identifier'] ?? $user->identifier,
+                    'foto_url' => $mdmProfile['foto_url'] ?? $user->foto_url,
+                    'school_id' => $schoolId,
                     'school_name' => $school['nama_unit'] ?? null,
                     'school' => $school ? [
                         'id' => $school['id'],

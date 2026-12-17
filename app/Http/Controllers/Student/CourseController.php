@@ -29,7 +29,8 @@ class CourseController extends Controller
 
         $user = $request->user();
         $studentId = $user->mdmStudentId();
-        $classes = $this->mdm->getStudentClasses($studentId);
+        $activeAcademicYear = $this->mdm->getActiveAcademicYear();
+        $classes = $this->mdm->getStudentClasses($studentId, $activeAcademicYear['id'] ?? null);
         $classIds = $classes->pluck('id')->all();
         $classesById = $classes->keyBy('id');
         $subjectsById = $this->mdm->getSubjects()->keyBy('id');

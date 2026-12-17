@@ -33,7 +33,8 @@ class ExamController extends Controller
 
         $user = $request->user();
         $studentId = $user->mdmStudentId();
-        $classIds = $this->mdm->getStudentClasses($studentId)->pluck('id')->all();
+        $activeAcademicYear = $this->mdm->getActiveAcademicYear();
+        $classIds = $this->mdm->getStudentClasses($studentId, $activeAcademicYear['id'] ?? null)->pluck('id')->all();
         $courses = ClassSubjectTeacher::whereIn('student_class_id', $classIds)->get()->keyBy('id');
         $subjectsById = $this->mdm->getSubjects()->keyBy('id');
         $teachersById = $this->mdm->getTeachers()->keyBy('id');

@@ -43,6 +43,7 @@ export function StudentLayout({
     email: "siswa@putraharapan.sch.id",
     identifier: "0071234501",
     school_name: "SMP Putra Harapan",
+    foto_url: null,
   }
 
   const flash = props.flash
@@ -240,9 +241,17 @@ export function StudentLayout({
                       : "hover:bg-muted/70 text-foreground"
                   }`}
                 >
-                  <div className="size-8 rounded-full bg-brand-soft text-brand-deep dark:text-primary font-semibold text-xs flex items-center justify-center shrink-0">
-                    {getInitials(user.name)}
-                  </div>
+                  {user.foto_url ? (
+                    <img
+                      src={user.foto_url}
+                      alt={user.name}
+                      className="size-8 rounded-full object-cover border border-border shrink-0"
+                    />
+                  ) : (
+                    <div className="size-8 rounded-full bg-brand-soft text-brand-deep dark:text-primary font-semibold text-xs flex items-center justify-center shrink-0">
+                      {getInitials(user.name)}
+                    </div>
+                  )}
                   <span className="text-xs font-semibold text-foreground whitespace-nowrap max-w-[140px] truncate">
                     {user.name}
                   </span>
@@ -333,9 +342,17 @@ export function StudentLayout({
           <div className="md:hidden border-t border-border bg-card px-4 pt-3 pb-4 space-y-2">
             <div className="p-3 mb-2 rounded-lg bg-muted/40 space-y-2.5">
               <div className="flex items-center gap-2.5">
-                <div className="size-8 rounded-full bg-muted border border-border text-foreground font-semibold text-xs flex items-center justify-center shrink-0">
-                  {getInitials(user.name)}
-                </div>
+                {user.foto_url ? (
+                  <img
+                    src={user.foto_url}
+                    alt={user.name}
+                    className="size-8 rounded-full object-cover border border-border shrink-0"
+                  />
+                ) : (
+                  <div className="size-8 rounded-full bg-muted border border-border text-foreground font-semibold text-xs flex items-center justify-center shrink-0">
+                    {getInitials(user.name)}
+                  </div>
+                )}
                 <div className="min-w-0">
                   <span className="font-semibold text-xs text-foreground block truncate">
                     {user.name}

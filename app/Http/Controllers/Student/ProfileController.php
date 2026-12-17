@@ -53,8 +53,8 @@ class ProfileController extends Controller
                 'school_name' => $unit['nama_unit'] ?? $student['school_name'] ?? null,
                 'school_level' => $unit['jenjang'] ?? null,
                 'class_name' => $studentClass['name'] ?? null,
-                'grade_level' => $studentClass['grade_level'] ?? null,
-                'homeroom_teacher' => $homeroomTeacher['name'] ?? null,
+                'grade_level' => $studentClass['level'] ?? $studentClass['grade_level'] ?? null,
+                'homeroom_teacher' => $homeroomTeacher['name'] ?? $studentClass['homeroom_teacher_name'] ?? null,
             ],
             'academicYear' => $activeAcademicYear ? [
                 'nama' => $activeAcademicYear['nama'] ?? $activeAcademicYear['name'] ?? '-',

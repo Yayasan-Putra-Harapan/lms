@@ -49,6 +49,10 @@ class WarmMdmCacheTest extends TestCase
                 'data' => [['id' => 23, 'nama' => 'Andhika Guru', 'email' => 'andhika@putraharapan.my.id', 'nip' => '123', 'unit_id' => 4]],
                 'meta' => ['last_page' => 1],
             ], 200),
+            'https://mdm.example.test/api/v1/siswa*' => Http::response([
+                'data' => [['id' => 70, 'nama_lengkap' => 'Niam Agus', 'nisn' => '123456', 'unit_id' => 4, 'jenis_kelamin' => 'L', 'status' => 'aktif']],
+                'meta' => ['last_page' => 1],
+            ], 200),
             'https://mdm.example.test/api/v1/kelas/163/siswa*' => Http::response([
                 'data' => [['siswa_id' => 70, 'status' => 'aktif', 'siswa' => ['id' => 70, 'nama_lengkap' => 'Niam Agus', 'nisn' => '123456', 'unit_id' => 4]]],
                 'meta' => ['last_page' => 1],
@@ -86,6 +90,7 @@ class WarmMdmCacheTest extends TestCase
         $this->assertSame(2, $result['version']);
         $this->assertSame(2, Cache::get('mdm:cache_version'));
         $this->assertTrue(Cache::has('mdm:v2:student_class_index'));
+        $this->assertTrue(Cache::has('mdm:v2:students'));
 
         // Student class lookup uses student_class_index without calling /v1/siswa/{id}/kelas
         $studentClasses = $mdm->getStudentClasses(70, 5);
