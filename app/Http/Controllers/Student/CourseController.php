@@ -34,6 +34,19 @@ class CourseController extends Controller
         $classesById = $classes->keyBy('id');
         $subjectsById = $this->mdm->getSubjects()->keyBy('id');
         $teachersById = $this->mdm->getTeachers()->keyBy('id');
+        $schedulesByCourse = collect();
+        foreach ($classIds as $cid) {
+            foreach ($this->mdm->getClassSchedule((int) $cid) as $sch) {
+                $key = "{$sch['kelas_id']}:{$sch['mata_pelajaran_id']}";
+                $existing = $schedulesByCourse->get($key, []);
+                $existing[] = [
+                    'day' => $sch['hari_label'],
+                    'time' => "{$sch['jam_mulai']} - {$sch['jam_selesai']}",
+                    'room' => $sch['room_name'],
+                ];
+                $schedulesByCourse->put($key, $existing);
+            }
+        }
 
         $courses = ClassSubjectTeacher::query()
             ->whereIn('student_class_id', $classIds)
@@ -41,7 +54,7 @@ class CourseController extends Controller
                 'topics as published_topics_count' => fn ($q) => $q->where('is_published', true),
             ])
             ->get()
-            ->map(function (ClassSubjectTeacher $course) use ($studentId, $classesById, $subjectsById, $teachersById): array {
+            ->map(function (ClassSubjectTeacher $course) use ($studentId, $classesById, $subjectsById, $teachersById, $schedulesByCourse): array {
                 $topicIds = CourseTopic::where('class_subject_teacher_id', $course->id)
                     ->where('is_published', true)
                     ->pluck('id');
@@ -63,6 +76,7 @@ class CourseController extends Controller
                     'class_name' => $studentClass['name'] ?? '-',
                     'published_topics_count' => $course->published_topics_count,
                     'pending_assignments_count' => max(0, $assignmentIds->count() - $submittedCount),
+                    'schedules' => $schedulesByCourse->get("{$course->student_class_id}:{$course->subject_id}", []),
                 ];
             });
 

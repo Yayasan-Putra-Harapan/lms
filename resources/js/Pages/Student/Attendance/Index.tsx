@@ -239,8 +239,8 @@ export default function StudentAttendance({
           </div>
 
           {/* Attendance History Log Table */}
-          <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden space-y-0">
-            <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+          <div className="rounded-xl border border-border bg-card shadow-xs space-y-0">
+            <div className="px-5 py-4 border-b border-border flex items-center justify-between rounded-t-xl">
               <div>
                 <h3 className="text-sm font-semibold tracking-tight text-foreground">
                   Riwayat Kehadiran Harian
@@ -254,27 +254,29 @@ export default function StudentAttendance({
               </Badge>
             </div>
 
-            <TableToolbar
-              searchValue={search}
-              onSearchChange={setSearch}
-              searchPlaceholder="Cari tanggal, verifikator, atau catatan..."
-              filters={[
-                {
-                  key: "status",
-                  label: "Status Kehadiran",
-                  value: statusFilter,
-                  onChange: setStatusFilter,
-                  options: [
-                    { value: "all", label: "Semua Status" },
-                    { value: "present", label: "Hadir" },
-                    { value: "sick", label: "Sakit" },
-                    { value: "permit", label: "Izin" },
-                    { value: "absent", label: "Alpa" },
-                  ],
-                },
-              ]}
-              onResetFilters={() => setStatusFilter("all")}
-            />
+            <div className="px-5 py-3.5 border-b border-border/80 bg-muted/15">
+              <TableToolbar
+                searchValue={search}
+                onSearchChange={setSearch}
+                searchPlaceholder="Cari tanggal, verifikator, atau catatan..."
+                filters={[
+                  {
+                    key: "status",
+                    label: "Status Kehadiran",
+                    value: statusFilter,
+                    onChange: setStatusFilter,
+                    options: [
+                      { value: "all", label: "Semua Status" },
+                      { value: "present", label: "Hadir" },
+                      { value: "sick", label: "Sakit" },
+                      { value: "permit", label: "Izin" },
+                      { value: "absent", label: "Alfa" },
+                    ],
+                  },
+                ]}
+                onResetFilters={() => setStatusFilter("all")}
+              />
+            </div>
 
             <div className="overflow-x-auto">
               <Table>

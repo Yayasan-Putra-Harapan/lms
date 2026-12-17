@@ -225,7 +225,7 @@ export default function TeacherAttendanceManage({
               <span>Setel Semua Hadir</span>
             </Button>
           </div>
-saan
+
           <TableToolbar
             className="px-4 py-3 border-b border-border bg-muted/10"
             searchValue={search}

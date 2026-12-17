@@ -12,7 +12,7 @@ import {
 } from "lucide-react"
 import { Badge } from "@/components/Badge"
 import { Button } from "@/components/Button"
-import { CourseCard } from "@/components/CourseCard"
+import { CourseCard, CoursePreviewData, CoursePreviewDialog, CourseScheduleSlot } from "@/components/CourseCard"
 import { SectionCard } from "@/components/SectionCard"
 import { EmptyState } from "@/components/EmptyState"
 import { PageProps } from "@/types"
@@ -23,6 +23,9 @@ interface ClassSubject {
   subject_name: string
   subject_code: string
   teacher_name: string
+  class_name?: string
+  published_topics_count?: number
+  schedules?: CourseScheduleSlot[]
 }
 
 interface AttendanceSummary {
@@ -66,6 +69,7 @@ export default function StudentDashboard({
 }: StudentDashboardProps) {
   const { props } = usePage<PageProps>()
   const user = props.auth.user
+  const [previewCourse, setPreviewCourse] = React.useState<CoursePreviewData | null>(null)
 
   const getInitials = (name: string) => {
     return name
@@ -90,7 +94,7 @@ export default function StudentDashboard({
               </div>
               <div className="space-y-0.5 min-w-0">
                 <span className="text-xs text-muted-foreground block truncate">
-                  {user.email} &bull; NISN: {user.identifier || "-"}
+                  NISN: {user.identifier || "-"}
                 </span>
                 <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground truncate">
                   {user.name}
@@ -205,19 +209,40 @@ export default function StudentDashboard({
             />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {recentCourses.map((subject, idx) => (
+              {recentCourses.map((subject) => (
                 <CourseCard
                   key={subject.course_id}
                   href={`/student/courses/${subject.course_id}`}
                   code={subject.subject_code}
                   title={subject.subject_name}
                   teacherName={subject.teacher_name}
-                  meta="Buka ruang belajar"
-                  colorIndex={idx}
+                  schedules={subject.schedules}
+                  meta={
+                    subject.published_topics_count !== undefined
+                      ? `${subject.published_topics_count} Pertemuan`
+                      : undefined
+                  }
+                  onPreview={() =>
+                    setPreviewCourse({
+                      id: subject.course_id,
+                      href: `/student/courses/${subject.course_id}`,
+                      code: subject.subject_code,
+                      title: subject.subject_name,
+                      teacherName: subject.teacher_name,
+                      className: subject.class_name ?? studentClass?.name,
+                      publishedTopicsCount: subject.published_topics_count,
+                      schedules: subject.schedules,
+                    })
+                  }
                 />
               ))}
             </div>
           )}
+
+          <CoursePreviewDialog
+            course={previewCourse}
+            onClose={() => setPreviewCourse(null)}
+          />
         </section>
 
         {/* Ringkasan Presensi */}

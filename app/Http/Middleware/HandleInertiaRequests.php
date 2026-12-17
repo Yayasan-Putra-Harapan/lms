@@ -47,10 +47,12 @@ class HandleInertiaRequests extends Middleware
                 'user' => $user ? [
                     'id' => $user->id,
                     'name' => $user->name,
+                    'username' => $user->username,
                     'email' => $user->email,
                     'role' => $user->activeRole()?->value,
                     'available_roles' => $user->availableLmsRoles(),
                     'identifier' => $user->identifier,
+                    'foto_url' => $user->foto_url,
                     'school_id' => $user->school_id,
                     'school_name' => $school['nama_unit'] ?? null,
                     'school' => $school ? [
@@ -61,6 +63,7 @@ class HandleInertiaRequests extends Middleware
                     ] : null,
                 ] : null,
             ],
+            'sso_url' => config('services.sso.base_url'),
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),

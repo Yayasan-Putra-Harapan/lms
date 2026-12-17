@@ -12,6 +12,9 @@ import {
   LogOut,
   Menu,
   X,
+  User,
+  ExternalLink,
+  ChevronDown,
 } from "lucide-react"
 import { Button } from "@/components/Button"
 import { Badge } from "@/components/Badge"
@@ -43,10 +46,35 @@ export function StudentLayout({
   }
 
   const flash = props.flash
+  const ssoUrl = props.sso_url || "https://sso.putraharapan.my.id"
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
+  const [userMenuOpen, setUserMenuOpen] = React.useState(false)
   const [isDarkMode, setIsDarkMode] = React.useState(false)
   const [isLogoutModalOpen, setIsLogoutModalOpen] = React.useState(false)
   const [isLoggingOut, setIsLoggingOut] = React.useState(false)
+  const userMenuRef = React.useRef<HTMLDivElement>(null)
+
+  React.useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setUserMenuOpen(false)
+      }
+    }
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setUserMenuOpen(false)
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside)
+    document.addEventListener("keydown", handleEscape)
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside)
+      document.removeEventListener("keydown", handleEscape)
+    }
+  }, [])
 
   const handleLogout = () => {
     setIsLoggingOut(true)
@@ -140,7 +168,7 @@ export function StudentLayout({
               </Link>
 
               {/* Desktop Horizontal Navigation */}
-              <nav className="hidden lg:flex items-center gap-1">
+              <nav className="hidden lg:flex items-center gap-1.5">
                 {navItems.map((item) => {
                   const isActive = currentPath === item.href || (item.href !== "/student/dashboard" && currentPath.startsWith(item.href))
                   const Icon = item.icon
@@ -148,10 +176,12 @@ export function StudentLayout({
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg whitespace-nowrap shrink-0 transition-colors ${
+                      prefetch
+                      cacheFor="30s"
+                      className={`inline-flex items-center gap-1.5 text-xs whitespace-nowrap shrink-0 transition-all ${
                         isActive
-                          ? "bg-primary text-primary-foreground font-semibold shadow-2xs"
-                          : "text-muted-foreground hover:text-foreground hover:bg-muted/70"
+                          ? "px-4 py-2 rounded-xl bg-primary text-primary-foreground font-semibold shadow-sm"
+                          : "px-3 py-1.5 rounded-lg font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70"
                       }`}
                     >
                       <Icon className="size-3.5 shrink-0" />
@@ -197,22 +227,92 @@ export function StudentLayout({
                 <span className="absolute top-2 right-2 size-2 rounded-full bg-primary" />
               </Button>
 
-              {/* User Profile Card Chip */}
-              <div className="hidden sm:flex items-center gap-2.5 pl-2.5 border-l border-border">
-                <div className="size-8 rounded-full bg-brand-soft text-brand-deep dark:text-primary font-semibold text-xs flex items-center justify-center shrink-0">
-                  {getInitials(user.name)}
-                </div>
-                <span className="text-xs font-semibold text-foreground whitespace-nowrap max-w-[140px] truncate">
-                  {user.name}
-                </span>
+              {/* User Profile Dropdown */}
+              <div ref={userMenuRef} className="relative hidden sm:block pl-2.5 border-l border-border">
                 <button
                   type="button"
-                  onClick={() => setIsLogoutModalOpen(true)}
-                  className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-muted transition-colors cursor-pointer"
-                  title="Keluar"
+                  onClick={() => setUserMenuOpen((prev) => !prev)}
+                  aria-expanded={userMenuOpen}
+                  aria-haspopup="menu"
+                  className={`flex items-center gap-2 rounded-xl px-2 py-1.5 transition-colors cursor-pointer ${
+                    userMenuOpen || currentPath.startsWith("/student/profile")
+                      ? "bg-muted text-foreground"
+                      : "hover:bg-muted/70 text-foreground"
+                  }`}
                 >
-                  <LogOut className="size-4" />
+                  <div className="size-8 rounded-full bg-brand-soft text-brand-deep dark:text-primary font-semibold text-xs flex items-center justify-center shrink-0">
+                    {getInitials(user.name)}
+                  </div>
+                  <span className="text-xs font-semibold text-foreground whitespace-nowrap max-w-[140px] truncate">
+                    {user.name}
+                  </span>
+                  <ChevronDown
+                    className={`size-3.5 text-muted-foreground transition-transform ${
+                      userMenuOpen ? "rotate-180" : ""
+                    }`}
+                  />
                 </button>
+
+                {userMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 mt-2 w-60 rounded-xl border border-border bg-card shadow-lg py-1.5 z-50"
+                  >
+                    <div className="px-3.5 py-2.5 border-b border-border/80">
+                      <p className="text-xs font-semibold text-foreground truncate">
+                        {user.name}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">
+                        NISN: {user.identifier || "-"}
+                      </p>
+                    </div>
+
+                    <div className="py-1">
+                      <Link
+                        href="/student/profile"
+                        prefetch
+                        cacheFor="30s"
+                        onClick={() => setUserMenuOpen(false)}
+                        role="menuitem"
+                        className={`flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium transition-colors ${
+                          currentPath.startsWith("/student/profile")
+                            ? "bg-muted text-foreground font-semibold"
+                            : "text-foreground hover:bg-muted/70"
+                        }`}
+                      >
+                        <User className="size-4 text-muted-foreground" />
+                        <span>Profil Saya</span>
+                      </Link>
+
+                      <a
+                        href={ssoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => setUserMenuOpen(false)}
+                        role="menuitem"
+                        className="flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted/70 transition-colors"
+                      >
+                        <ExternalLink className="size-4 text-muted-foreground" />
+                        <span>Portal SSO</span>
+                      </a>
+                    </div>
+
+                    <div className="border-t border-border/80 pt-1">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setUserMenuOpen(false)
+                          setIsLogoutModalOpen(true)
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                      >
+                        <LogOut className="size-4" />
+                        <span>Keluar</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Mobile Menu Hamburger */}
@@ -231,31 +331,52 @@ export function StudentLayout({
         {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (
           <div className="md:hidden border-t border-border bg-card px-4 pt-3 pb-4 space-y-2">
-            <div className="p-3 mb-2 rounded-lg bg-muted/40 flex items-center justify-between">
+            <div className="p-3 mb-2 rounded-lg bg-muted/40 space-y-2.5">
               <div className="flex items-center gap-2.5">
-                <div className="size-8 rounded-full bg-muted border border-border text-foreground font-semibold text-xs flex items-center justify-center">
+                <div className="size-8 rounded-full bg-muted border border-border text-foreground font-semibold text-xs flex items-center justify-center shrink-0">
                   {getInitials(user.name)}
                 </div>
-                <div>
-                  <span className="font-semibold text-xs text-foreground block">
+                <div className="min-w-0">
+                  <span className="font-semibold text-xs text-foreground block truncate">
                     {user.name}
                   </span>
-                  <span className="text-[11px] text-muted-foreground font-mono">
+                  <span className="text-[11px] text-muted-foreground">
                     NISN: {user.identifier || "-"}
                   </span>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false)
-                  setIsLogoutModalOpen(true)
-                }}
-                className="text-xs text-destructive hover:underline flex items-center gap-1 font-medium cursor-pointer"
-              >
-                <LogOut className="size-3.5" />
-                Keluar
-              </button>
+
+              <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-border/70">
+                <Link
+                  href="/student/profile"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-medium bg-card border border-border/80 text-foreground hover:bg-muted transition-colors"
+                >
+                  <User className="size-3.5 text-muted-foreground" />
+                  <span>Profil</span>
+                </Link>
+                <a
+                  href={ssoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-medium bg-card border border-border/80 text-foreground hover:bg-muted transition-colors"
+                >
+                  <ExternalLink className="size-3.5 text-muted-foreground" />
+                  <span>SSO</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false)
+                    setIsLogoutModalOpen(true)
+                  }}
+                  className="flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-lg text-xs font-medium bg-card border border-border/80 text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                >
+                  <LogOut className="size-3.5" />
+                  <span>Keluar</span>
+                </button>
+              </div>
             </div>
 
             <div className="space-y-1">

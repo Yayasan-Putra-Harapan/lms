@@ -1,61 +1,33 @@
 import * as React from "react"
 import { Link } from "@inertiajs/react"
-import { ArrowRight, UserCheck } from "lucide-react"
+import { ArrowRight, BookOpen, CalendarDays, Clock, Eye, MapPin, UserCheck } from "lucide-react"
 import { cn } from "cn"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Badge } from "@/components/Badge"
+import { Button } from "@/components/Button"
 
-export type CourseCardTheme = "sky" | "mint" | "lavender" | "coral" | "amber" | "sage"
-
-const themes: Record<
-  CourseCardTheme,
-  {
-    bg: string
-    badge: string
-    accentBar: string
-    shape: string
-  }
-> = {
-  sky: {
-    bg: "bg-gradient-to-br from-[#dff2fe] via-[#eef8ff] to-[#cde9fe] dark:from-sky-950/70 dark:via-sky-900/40 dark:to-card border-sky-200/80 dark:border-sky-800/60",
-    badge: "bg-white/85 text-[#0077b6] dark:bg-sky-900/70 dark:text-sky-200",
-    accentBar: "bg-[#0095da]",
-    shape: "text-sky-400/30 dark:text-sky-400/15",
-  },
-  mint: {
-    bg: "bg-gradient-to-br from-[#d7f7ee] via-[#ecfdf8] to-[#bdf0e2] dark:from-emerald-950/70 dark:via-emerald-900/40 dark:to-card border-emerald-200/80 dark:border-emerald-800/60",
-    badge: "bg-white/85 text-emerald-700 dark:bg-emerald-900/70 dark:text-emerald-200",
-    accentBar: "bg-emerald-500",
-    shape: "text-emerald-400/30 dark:text-emerald-400/15",
-  },
-  lavender: {
-    bg: "bg-gradient-to-br from-[#e3e4ff] via-[#f0f1ff] to-[#d0d2ff] dark:from-indigo-950/70 dark:via-indigo-900/40 dark:to-card border-indigo-200/80 dark:border-indigo-800/60",
-    badge: "bg-white/85 text-indigo-700 dark:bg-indigo-900/70 dark:text-indigo-200",
-    accentBar: "bg-indigo-500",
-    shape: "text-indigo-400/30 dark:text-indigo-400/15",
-  },
-  coral: {
-    bg: "bg-gradient-to-br from-[#ffe0e6] via-[#fff0f3] to-[#ffc9d4] dark:from-rose-950/70 dark:via-rose-900/40 dark:to-card border-rose-200/80 dark:border-rose-800/60",
-    badge: "bg-white/85 text-rose-700 dark:bg-rose-900/70 dark:text-rose-200",
-    accentBar: "bg-rose-500",
-    shape: "text-rose-400/30 dark:text-rose-400/15",
-  },
-  amber: {
-    bg: "bg-gradient-to-br from-[#fef0c7] via-[#fff9e6] to-[#fde49b] dark:from-amber-950/70 dark:via-amber-900/40 dark:to-card border-amber-200/80 dark:border-amber-800/60",
-    badge: "bg-white/85 text-amber-800 dark:bg-amber-900/70 dark:text-amber-200",
-    accentBar: "bg-amber-500",
-    shape: "text-amber-400/35 dark:text-amber-400/15",
-  },
-  sage: {
-    bg: "bg-gradient-to-br from-[#e4f7cf] via-[#f2fce6] to-[#cef0a8] dark:from-lime-950/70 dark:via-lime-900/40 dark:to-card border-lime-200/80 dark:border-lime-800/60",
-    badge: "bg-white/85 text-lime-800 dark:bg-lime-900/70 dark:text-lime-200",
-    accentBar: "bg-lime-600",
-    shape: "text-lime-500/25 dark:text-lime-400/15",
-  },
+export interface CourseScheduleSlot {
+  day: string
+  time: string
+  room: string
 }
 
-const themeOrder: CourseCardTheme[] = ["sky", "mint", "lavender", "coral", "amber", "sage"]
-
-export function getCourseTheme(index: number): CourseCardTheme {
-  return themeOrder[index % themeOrder.length]
+export interface CoursePreviewData {
+  id: number
+  href: string
+  code: string
+  title: string
+  teacherName: string
+  className?: string
+  publishedTopicsCount?: number
+  pendingAssignmentsCount?: number
+  schedules?: CourseScheduleSlot[]
 }
 
 export interface CourseCardProps {
@@ -64,8 +36,8 @@ export interface CourseCardProps {
   title: string
   teacherName: string
   meta?: React.ReactNode
-  colorIndex?: number
-  theme?: CourseCardTheme
+  schedules?: CourseScheduleSlot[]
+  onPreview?: () => void
   className?: string
 }
 
@@ -75,70 +47,188 @@ export function CourseCard({
   title,
   teacherName,
   meta,
-  colorIndex = 0,
-  theme,
+  schedules = [],
+  onPreview,
   className,
 }: CourseCardProps) {
-  const activeTheme = themes[theme ?? getCourseTheme(colorIndex)]
+  const firstSchedule = schedules[0]
 
   return (
-    <Link
-      href={href}
+    <div
       className={cn(
-        "group relative overflow-hidden rounded-2xl border p-5 shadow-2xs transition-all hover:shadow-md hover:-translate-y-0.5 flex flex-col justify-between min-h-[176px]",
-        activeTheme.bg,
+        "group rounded-2xl border border-border/80 bg-card p-5 shadow-2xs transition-all hover:shadow-md hover:border-border flex flex-col justify-between gap-4",
         className
       )}
     >
-      {/* Decorative Geometric Shapes (LearnSphere-inspired) */}
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 120 120"
-        className={cn("pointer-events-none absolute -right-4 -top-4 size-28", activeTheme.shape)}
-        fill="currentColor"
-      >
-        <circle cx="82" cy="36" r="28" />
-        <rect x="44" y="54" width="38" height="38" rx="12" opacity="0.65" />
-      </svg>
+      <div className="space-y-3.5">
+        {/* Top Row: Icon + Subject Code */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="size-9 rounded-xl bg-muted/80 border border-border/60 text-primary flex items-center justify-center shrink-0">
+            <BookOpen className="size-4" />
+          </div>
+          <span className="inline-flex items-center rounded-full bg-muted/70 px-2.5 py-0.5 text-[11px] font-medium font-mono text-muted-foreground">
+            {code}
+          </span>
+        </div>
 
-      <div className="relative z-10 space-y-3">
-        <span
-          className={cn(
-            "inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold font-mono shadow-2xs",
-            activeTheme.badge
-          )}
-        >
-          {code}
-        </span>
-
-        <div>
+        {/* Title & Teacher */}
+        <div className="space-y-1">
           <h3 className="text-base font-bold tracking-tight text-foreground line-clamp-2 leading-snug">
             {title}
           </h3>
-          <p className="mt-1.5 text-xs text-foreground/75 flex items-center gap-1.5 truncate">
+          <p className="text-xs text-muted-foreground flex items-center gap-1.5 truncate">
             <UserCheck className="size-3.5 shrink-0" />
             <span className="truncate">{teacherName}</span>
           </p>
         </div>
+
+        {/* Metadata Chips (Schedule & Topics/Assignments) */}
+        {(firstSchedule || meta) && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {firstSchedule && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-muted/40 px-2.5 py-0.5 text-[11px] text-muted-foreground">
+                <Clock className="size-3 shrink-0" />
+                <span>
+                  {firstSchedule.day}, {firstSchedule.time}
+                  {schedules.length > 1 ? ` (+${schedules.length - 1})` : ""}
+                </span>
+              </span>
+            )}
+            {meta && (
+              <span className="inline-flex items-center rounded-full border border-border/70 bg-muted/40 px-2.5 py-0.5 text-[11px] text-muted-foreground">
+                {meta}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
-      <div className="relative z-10 pt-4 mt-2 flex items-center justify-between gap-3">
-        <div className="min-w-0 flex-1 space-y-1.5">
-          {meta && (
-            <div className="text-[11px] font-medium text-foreground/80 truncate">
-              {meta}
+      {/* Footer Divider + 2 Action Buttons */}
+      <div className="pt-3.5 border-t border-border/60 flex items-center gap-2">
+        {onPreview && (
+          <button
+            type="button"
+            onClick={onPreview}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-background hover:bg-muted/60 text-xs font-medium text-foreground transition-colors cursor-pointer"
+          >
+            <Eye className="size-3.5 text-muted-foreground" />
+            <span>Pratinjau</span>
+          </button>
+        )}
+        <Link
+          href={href}
+          prefetch
+          cacheFor="30s"
+          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-primary hover:bg-primary/90 text-xs font-semibold text-primary-foreground shadow-2xs transition-colors"
+        >
+          <span>Masuk</span>
+          <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+        </Link>
+      </div>
+    </div>
+  )
+}
+
+export function CoursePreviewDialog({
+  course,
+  onClose,
+}: {
+  course: CoursePreviewData | null
+  onClose: () => void
+}) {
+  if (!course) return null
+
+  return (
+    <Dialog open={!!course} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-lg max-w-[95vw] bg-card text-foreground">
+        <DialogHeader>
+          <div className="flex items-center gap-2 mb-1">
+            <Badge variant="outline" className="font-mono text-[11px]">
+              {course.code}
+            </Badge>
+            {course.className && (
+              <Badge variant="secondary" className="text-[11px]">
+                {course.className.replace(/\s*\([^)]*(?:\d{4}|ganjil|genap)[^)]*\)\s*$/i, "").trim()}
+              </Badge>
+            )}
+          </div>
+          <DialogTitle className="text-lg font-bold tracking-tight">
+            {course.title}
+          </DialogTitle>
+          <DialogDescription className="text-xs text-muted-foreground flex items-center gap-1.5">
+            <UserCheck className="size-3.5" />
+            <span>Guru Pengampu: {course.teacherName}</span>
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 pt-2">
+          {/* Stats */}
+          {(course.publishedTopicsCount !== undefined || course.pendingAssignmentsCount !== undefined) && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl border border-border/70 bg-muted/30 p-3">
+                <span className="text-[11px] text-muted-foreground block">Pertemuan Aktif</span>
+                <strong className="text-base font-bold text-foreground">
+                  {course.publishedTopicsCount ?? 0} Pertemuan
+                </strong>
+              </div>
+              {course.pendingAssignmentsCount !== undefined && (
+                <div className="rounded-xl border border-border/70 bg-muted/30 p-3">
+                  <span className="text-[11px] text-muted-foreground block">Tugas Belum Kumpul</span>
+                  <strong className="text-base font-bold text-foreground">
+                    {course.pendingAssignmentsCount} Tugas
+                  </strong>
+                </div>
+              )}
             </div>
           )}
-          <div className="h-1.5 w-full rounded-full bg-white/60 dark:bg-white/10 overflow-hidden">
-            <div className={cn("h-full w-2/3 rounded-full", activeTheme.accentBar)} />
+
+          {/* Schedules */}
+          <div className="space-y-2">
+            <h4 className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+              <CalendarDays className="size-3.5 text-primary" />
+              <span>Jadwal Pelajaran</span>
+            </h4>
+            {!course.schedules || course.schedules.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border p-3 text-xs text-muted-foreground">
+                Jadwal pelajaran belum diatur di Master Data.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {course.schedules.map((sch, idx) => (
+                  <div
+                    key={`${sch.day}-${sch.time}-${idx}`}
+                    className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/20 px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="flex items-center gap-2 font-medium text-foreground">
+                      <Clock className="size-3.5 text-primary shrink-0" />
+                      <span>
+                        {sch.day}, {sch.time}
+                      </span>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-mono text-muted-foreground">
+                      <MapPin className="size-3 shrink-0" />
+                      {sch.room}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+            <Button type="button" variant="outline" size="sm" onClick={onClose} className="text-xs">
+              Tutup
+            </Button>
+            <Link href={course.href} prefetch cacheFor="30s">
+              <Button type="button" size="sm" className="text-xs gap-1.5">
+                <span>Masuk ke Pertemuan</span>
+                <ArrowRight className="size-3.5" />
+              </Button>
+            </Link>
           </div>
         </div>
-
-        <span className="size-8 rounded-lg bg-white/95 dark:bg-card text-foreground shadow-xs flex items-center justify-center shrink-0 transition-transform group-hover:translate-x-0.5">
-          <ArrowRight className="size-4" />
-        </span>
-      </div>
-    </Link>
+      </DialogContent>
+    </Dialog>
   )
 }
 

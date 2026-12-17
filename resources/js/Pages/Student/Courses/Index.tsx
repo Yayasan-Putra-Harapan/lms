@@ -1,7 +1,7 @@
 import * as React from "react"
 import { Head } from "@inertiajs/react"
 import { StudentLayout } from "@/Layouts/StudentLayout"
-import { CourseCard } from "@/components/CourseCard"
+import { CourseCard, CoursePreviewData, CoursePreviewDialog, CourseScheduleSlot } from "@/components/CourseCard"
 import { EmptyState } from "@/components/EmptyState"
 import { BookOpen, Search, ChevronLeft, ChevronRight } from "lucide-react"
 
@@ -13,11 +13,13 @@ interface CourseItem {
   class_name: string
   published_topics_count: number
   pending_assignments_count: number
+  schedules?: CourseScheduleSlot[]
 }
 
 export default function StudentCoursesIndex({ courses = [] }: { courses: CourseItem[] }) {
   const [search, setSearch] = React.useState("")
   const [page, setPage] = React.useState(1)
+  const [previewCourse, setPreviewCourse] = React.useState<CoursePreviewData | null>(null)
   const perPage = 9
 
   const filteredCourses = courses.filter((c) => {
@@ -71,22 +73,40 @@ export default function StudentCoursesIndex({ courses = [] }: { courses: CourseI
       ) : (
         <>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {paginatedCourses.map((course, idx) => (
+            {paginatedCourses.map((course) => (
               <CourseCard
                 key={course.id}
                 href={`/student/courses/${course.id}`}
                 code={course.subject_code}
                 title={course.subject_name}
                 teacherName={course.teacher_name}
-                colorIndex={idx}
+                schedules={course.schedules}
+                onPreview={() =>
+                  setPreviewCourse({
+                    id: course.id,
+                    href: `/student/courses/${course.id}`,
+                    code: course.subject_code,
+                    title: course.subject_name,
+                    teacherName: course.teacher_name,
+                    className: course.class_name,
+                    publishedTopicsCount: course.published_topics_count,
+                    pendingAssignmentsCount: course.pending_assignments_count,
+                    schedules: course.schedules,
+                  })
+                }
                 meta={
                   course.pending_assignments_count > 0
-                    ? `${course.published_topics_count} Pertemuan • ${course.pending_assignments_count} Tugas Belum Kumpul`
-                    : `${course.published_topics_count} Pertemuan • Semua Tugas Selesai`
+                    ? `${course.published_topics_count} Pertemuan • ${course.pending_assignments_count} Tugas`
+                    : `${course.published_topics_count} Pertemuan`
                 }
               />
             ))}
           </div>
+
+          <CoursePreviewDialog
+            course={previewCourse}
+            onClose={() => setPreviewCourse(null)}
+          />
 
           {totalPages > 1 && (
             <div className="flex items-center justify-between pt-2 text-xs text-muted-foreground">

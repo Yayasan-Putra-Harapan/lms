@@ -48,13 +48,26 @@ class DashboardController extends Controller
             $unit = $this->mdm->findUnit($studentClass['school_id'] ?? null);
             $subjectsById = $this->mdm->getSubjects()->keyBy('id');
             $teachersById = $this->mdm->getTeachers()->keyBy('id');
+            $schedulesBySubject = $this->mdm->getClassSchedule((int) $studentClass['id'])
+                ->groupBy('mata_pelajaran_id');
 
             $allCourses = ClassSubjectTeacher::query()
                 ->where('student_class_id', $studentClass['id'])
+                ->withCount([
+                    'topics as published_topics_count' => fn ($q) => $q->where('is_published', true),
+                ])
                 ->get()
-                ->map(function (ClassSubjectTeacher $course) use ($subjectsById, $teachersById): array {
+                ->map(function (ClassSubjectTeacher $course) use ($subjectsById, $teachersById, $schedulesBySubject, $studentClass): array {
                     $subject = $subjectsById->get($course->subject_id);
                     $teacher = $teachersById->get($course->teacher_id);
+                    $schedules = $schedulesBySubject->get($course->subject_id, collect())
+                        ->map(fn (array $s): array => [
+                            'day' => $s['hari_label'],
+                            'time' => "{$s['jam_mulai']} - {$s['jam_selesai']}",
+                            'room' => $s['room_name'],
+                        ])
+                        ->values()
+                        ->all();
 
                     return [
                         'course_id' => $course->id,
@@ -62,6 +75,9 @@ class DashboardController extends Controller
                         'subject_name' => $subject['name'] ?? '-',
                         'subject_code' => $subject['code'] ?? '-',
                         'teacher_name' => $teacher['name'] ?? '-',
+                        'class_name' => $studentClass['name'] ?? '-',
+                        'published_topics_count' => $course->published_topics_count ?? 0,
+                        'schedules' => $schedules,
                     ];
                 })
                 ->sortBy('subject_name')

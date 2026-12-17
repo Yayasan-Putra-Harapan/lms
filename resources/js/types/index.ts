@@ -15,10 +15,12 @@ export interface School {
 export interface User {
     id: number;
     name: string;
+    username?: string | null;
     email: string;
     role?: UserRole;
     available_roles?: UserRole[];
     identifier?: string | null;
+    foto_url?: string | null;
     school_id?: number | null;
     school_name?: string | null;
     school?: School | null;
@@ -38,6 +40,7 @@ export type PageProps<T extends Record<string, unknown> = Record<string, unknown
     auth: {
         user: User;
     };
+    sso_url?: string;
     flash?: {
         success?: string | null;
         error?: string | null;

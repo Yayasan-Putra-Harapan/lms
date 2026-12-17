@@ -1,7 +1,7 @@
 import * as React from "react"
 import { Head } from "@inertiajs/react"
 import { StudentLayout } from "@/Layouts/StudentLayout"
-import { CalendarDays, Clock } from "lucide-react"
+import { CalendarDays, Clock, MapPin } from "lucide-react"
 import { Badge } from "@/components/Badge"
 import { EmptyState } from "@/components/EmptyState"
 
@@ -30,25 +30,18 @@ interface StudentScheduleProps {
   schedules: ScheduleSlot[]
 }
 
-const subjectColors = [
-  "bg-[#dff2fe] text-[#0f2d4a] border-sky-200 dark:bg-sky-950/70 dark:text-sky-100 dark:border-sky-800/60",
-  "bg-[#d7f7ee] text-emerald-950 border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-100 dark:border-emerald-800/60",
-  "bg-[#e3e4ff] text-indigo-950 border-indigo-200 dark:bg-indigo-950/70 dark:text-indigo-100 dark:border-indigo-800/60",
-  "bg-[#ffe0e6] text-rose-950 border-rose-200 dark:bg-rose-950/70 dark:text-rose-100 dark:border-rose-800/60",
-  "bg-[#fef0c7] text-amber-950 border-amber-200 dark:bg-amber-950/70 dark:text-amber-100 dark:border-amber-800/60",
-  "bg-[#e4f7cf] text-lime-950 border-lime-200 dark:bg-lime-950/70 dark:text-lime-100 dark:border-lime-800/60",
-]
-
-function getSubjectColor(subject: string): string {
-  let hash = 0
-  for (let i = 0; i < subject.length; i++) {
-    hash = (hash * 31 + subject.charCodeAt(i)) >>> 0
-  }
-  return subjectColors[hash % subjectColors.length]
-}
-
 function formatClassLabel(className: string): string {
   return className.replace(/\s*\([^)]*(?:\d{4}|ganjil|genap)[^)]*\)\s*$/i, "").trim()
+}
+
+const todayLabelMap: Record<number, string> = {
+  0: "Minggu",
+  1: "Senin",
+  2: "Selasa",
+  3: "Rabu",
+  4: "Kamis",
+  5: "Jumat",
+  6: "Sabtu",
 }
 
 export default function StudentScheduleIndex({
@@ -121,14 +114,19 @@ export default function StudentScheduleIndex({
                   <Clock className="size-3.5" />
                   <span>Waktu</span>
                 </div>
-                {days.map((day) => (
-                  <div
-                    key={day}
-                    className="p-3.5 text-xs font-bold text-foreground text-center border-l border-border/60"
-                  >
-                    {day}
-                  </div>
-                ))}
+                {days.map((day) => {
+                  const isToday = todayLabelMap[new Date().getDay()] === day
+                  return (
+                    <div
+                      key={day}
+                      className={`p-3.5 text-xs font-bold text-center border-l border-border/60 ${
+                        isToday ? "text-primary bg-primary/5" : "text-foreground"
+                      }`}
+                    >
+                      {day}
+                    </div>
+                  )
+                })}
               </div>
 
               {/* Baris Jam Pelajaran */}
@@ -154,14 +152,17 @@ export default function StudentScheduleIndex({
                           slotItems.map((item) => (
                             <div
                               key={item.id}
-                              className={`w-full flex-1 rounded-xl border p-2.5 flex flex-col justify-between gap-1.5 shadow-2xs ${getSubjectColor(item.subject)}`}
+                              className="w-full flex-1 rounded-xl border border-border/80 border-l-3 border-l-primary/75 bg-muted/20 hover:bg-muted/40 transition-colors p-2.5 flex flex-col justify-between gap-2"
                             >
-                              <span className="text-xs font-bold leading-snug line-clamp-2">
+                              <span className="block text-xs font-semibold text-foreground leading-snug line-clamp-2">
                                 {item.subject}
                               </span>
-                              <div className="space-y-0.5 text-[10px] opacity-80">
+                              <div className="space-y-0.5 text-[10px] text-muted-foreground">
                                 <span className="block truncate">{item.teacher}</span>
-                                <span className="font-mono block truncate">{item.room}</span>
+                                <span className="inline-flex items-center gap-1 font-mono truncate max-w-full">
+                                  <MapPin className="size-2.5 shrink-0" />
+                                  <span className="truncate">{item.room}</span>
+                                </span>
                               </div>
                             </div>
                           ))

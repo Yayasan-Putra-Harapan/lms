@@ -12,6 +12,7 @@ use App\Http\Controllers\Student\AttendanceController as StudentAttendanceContro
 use App\Http\Controllers\Student\CourseController as StudentCourseController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboardController;
 use App\Http\Controllers\Student\ExamController as StudentExamController;
+use App\Http\Controllers\Student\ProfileController as StudentProfileController;
 use App\Http\Controllers\Student\ScheduleController as StudentScheduleController;
 use App\Http\Controllers\Teacher\AssignmentController;
 use App\Http\Controllers\Teacher\AttendanceController as TeacherAttendanceController;
@@ -134,6 +135,7 @@ Route::middleware(['auth'])->group(function () {
     // Siswa
     Route::middleware('role:student')->prefix('student')->name('student.')->group(function () {
         Route::get('/dashboard', [StudentDashboardController::class, 'index'])->name('dashboard');
+        Route::get('/profile', [StudentProfileController::class, 'index'])->name('profile.index');
         Route::get('/schedule', [StudentScheduleController::class, 'index'])->name('schedule.index');
         Route::get('/attendance', [StudentAttendanceController::class, 'index'])->name('attendance.index');
 
