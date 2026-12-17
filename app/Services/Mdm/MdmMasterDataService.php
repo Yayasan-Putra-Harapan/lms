@@ -14,18 +14,22 @@ class MdmMasterDataService
     /** @var array<string, mixed> */
     private array $memo = [];
 
+    private ?int $forcedVersion = null;
+
+    private bool $strictFetch = false;
+
     public function __construct(
         private readonly MdmApiClient $client,
     ) {}
 
     protected function ttl(): int
     {
-        return max(60, (int) config('services.mdm.cache_ttl', 900));
+        return max(60, (int) config('services.mdm.cache_ttl', 1800));
     }
 
     protected function key(string $suffix): string
     {
-        $version = $this->memo['__version'] ??= (int) Cache::get('mdm:cache_version', 1);
+        $version = $this->forcedVersion ?? ($this->memo['__version'] ??= (int) Cache::get('mdm:cache_version', 1));
 
         return "mdm:v{$version}:{$suffix}";
     }
@@ -38,6 +42,115 @@ class MdmMasterDataService
         $current = (int) Cache::get('mdm:cache_version', 1);
         Cache::forever('mdm:cache_version', $current + 1);
         $this->memo = [];
+    }
+
+    /**
+     * Warm up all MDM master data into the next cache version and atomically swap.
+     * Active users continue reading the previous warm version until the new version is ready.
+     *
+     * @return array{ok: bool, skipped?: bool, version?: int, duration_ms: int, counts?: array<string, int>, error?: string}
+     */
+    public function warmCache(): array
+    {
+        $start = microtime(true);
+        $lock = Cache::lock('mdm:warm_lock', 120);
+
+        if (! $lock->get()) {
+            return [
+                'ok' => true,
+                'skipped' => true,
+                'duration_ms' => (int) round((microtime(true) - $start) * 1000),
+            ];
+        }
+
+        $currentVersion = (int) Cache::get('mdm:cache_version', 1);
+        $nextVersion = $currentVersion + 1;
+
+        try {
+            $this->forcedVersion = $nextVersion;
+            $this->strictFetch = true;
+            $this->memo = [];
+
+            $units = $this->getUnits();
+            $academicYears = $this->getAcademicYears();
+            $activeYear = $academicYears->firstWhere('is_aktif', true) ?? $academicYears->first();
+            $subjects = $this->getSubjects();
+            $teachers = $this->getTeachers();
+            $allClasses = $this->getClasses();
+            $activeClasses = $activeYear
+                ? $allClasses->where('academic_year_id', $activeYear['id'])->values()
+                : $allClasses;
+
+            $guruMapel = $this->getGuruMapel();
+            $allSchedules = $this->getSchedules(null, null, onlyActive: false);
+
+            // Derive per-class schedules from allSchedules to avoid extra per-class HTTP calls
+            $schedulesByClass = $allSchedules->groupBy('kelas_id');
+            foreach ($activeClasses as $cls) {
+                $cid = (int) $cls['id'];
+                $classSchedules = $schedulesByClass->get($cid, collect())->values()->all();
+                $cacheKey = $this->key("class_schedule:{$cid}");
+                $this->memo[$cacheKey] = $classSchedules;
+                Cache::put($cacheKey, $classSchedules, $this->ttl());
+            }
+
+            // Warm active class student rosters in parallel batches and build reverse student->classes index
+            $activeClassIds = $activeClasses->pluck('id')->all();
+            $rostersByClass = $this->getClassStudentsBatch($activeClassIds);
+
+            $studentClassIndex = [];
+            foreach ($rostersByClass as $cid => $students) {
+                foreach ($students as $student) {
+                    $sid = (int) ($student['id'] ?? 0);
+                    if ($sid > 0) {
+                        $studentClassIndex[$sid][] = (int) $cid;
+                    }
+                }
+            }
+
+            $indexKey = $this->key('student_class_index');
+            $this->memo[$indexKey] = $studentClassIndex;
+            Cache::put($indexKey, $studentClassIndex, $this->ttl());
+
+            $this->syncClassSubjectTeachers();
+
+            // Atomic swap: only switch active version once all keys are safely populated
+            Cache::forever('mdm:cache_version', $nextVersion);
+
+            return [
+                'ok' => true,
+                'version' => $nextVersion,
+                'duration_ms' => (int) round((microtime(true) - $start) * 1000),
+                'counts' => [
+                    'units' => $units->count(),
+                    'academic_years' => $academicYears->count(),
+                    'subjects' => $subjects->count(),
+                    'teachers' => $teachers->count(),
+                    'classes' => $allClasses->count(),
+                    'active_classes' => $activeClasses->count(),
+                    'guru_mapel' => $guruMapel->count(),
+                    'schedules' => $allSchedules->count(),
+                    'students_indexed' => count($studentClassIndex),
+                ],
+            ];
+        } catch (Throwable $e) {
+            Log::warning('MDM warmCache failed; keeping previous cache version.', [
+                'current_version' => $currentVersion,
+                'error' => $e->getMessage(),
+            ]);
+
+            return [
+                'ok' => false,
+                'version' => $currentVersion,
+                'duration_ms' => (int) round((microtime(true) - $start) * 1000),
+                'error' => $e->getMessage(),
+            ];
+        } finally {
+            $this->forcedVersion = null;
+            $this->strictFetch = false;
+            $this->memo = [];
+            $lock->release();
+        }
     }
 
     /**
@@ -418,6 +531,19 @@ class MdmMasterDataService
             return collect();
         }
 
+        $indexKey = $this->key('student_class_index');
+        $studentClassIndex = array_key_exists($indexKey, $this->memo)
+            ? $this->memo[$indexKey]
+            : ($this->memo[$indexKey] = Cache::get($indexKey));
+
+        if (is_array($studentClassIndex) && isset($studentClassIndex[$siswaId])) {
+            $kelasIds = $studentClassIndex[$siswaId];
+
+            return $this->getClasses(null, $academicYearId)
+                ->whereIn('id', $kelasIds)
+                ->values();
+        }
+
         $cacheKey = $this->key("student_classes:{$siswaId}:".($academicYearId ?? 'all'));
 
         $classes = Cache::remember($cacheKey, $this->ttl(), function () use ($siswaId, $academicYearId): array {
@@ -652,6 +778,10 @@ class MdmMasterDataService
         try {
             return $this->client->fetchAllPages($endpoint);
         } catch (Throwable $e) {
+            if ($this->strictFetch) {
+                throw $e;
+            }
+
             Log::warning("Gagal mengambil data MDM dari {$endpoint}.", ['error' => $e->getMessage()]);
 
             return [];

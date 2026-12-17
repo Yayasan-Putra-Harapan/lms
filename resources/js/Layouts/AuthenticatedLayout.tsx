@@ -269,6 +269,8 @@ export function AuthenticatedLayout({
                 <Link
                   key={index}
                   href={item.href}
+                  prefetch
+                  cacheFor="30s"
                   onClick={() => setSidebarOpen(false)}
                   title={sidebarCollapsed ? item.title : undefined}
                   className={`group flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${

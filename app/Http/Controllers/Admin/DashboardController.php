@@ -206,12 +206,16 @@ class DashboardController extends Controller
     }
 
     /**
-     * Flush cached MDM master data so latest changes from MDM appear immediately.
+     * Atomically warm up latest MDM master data into a new cache version.
      */
     public function refreshCache(): RedirectResponse
     {
-        $this->mdm->clearCache();
+        $result = $this->mdm->warmCache();
 
-        return back()->with('success', 'Cache data Master Data (MDM) berhasil diperbarui.');
+        if (! ($result['ok'] ?? false)) {
+            return back()->with('error', 'Gagal mengambil data terbaru dari MDM. Cache sebelumnya tetap dipertahankan.');
+        }
+
+        return back()->with('success', 'Data Master Data (MDM) berhasil diperbarui secara langsung.');
     }
 }

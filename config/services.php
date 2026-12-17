@@ -41,7 +41,7 @@ return [
         'auth_enabled' => env('MDM_AUTH_ENABLED', false),
         'timeout' => (int) env('MDM_TIMEOUT', 15),
         'verify_ssl' => env('MDM_VERIFY_SSL', true),
-        'cache_ttl' => (int) env('MDM_CACHE_TTL', 900),
+        'cache_ttl' => (int) env('MDM_CACHE_TTL', 1800),
     ],
 
     'sso' => [

@@ -243,6 +243,7 @@ trait MocksMdmMasterData
 
             $mock->shouldReceive('findUserById')->andReturn(null);
             $mock->shouldReceive('clearCache')->andReturnNull();
+            $mock->shouldReceive('warmCache')->andReturn(['ok' => true, 'version' => 2, 'duration_ms' => 5]);
             $mock->shouldReceive('getGuruMapel')->andReturn(collect($overrides['guru_mapel'] ?? []));
             $mock->shouldReceive('syncClassSubjectTeachers')->andReturnNull();
             $mock->shouldReceive('getClassSchedule')
