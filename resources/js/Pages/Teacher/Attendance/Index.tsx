@@ -22,6 +22,7 @@ import {
 import { Button } from "@/components/Button"
 import { Badge } from "@/components/Badge"
 import { Alert } from "@/components/Alert"
+import { formatLocalDate } from "@/lib/date"
 import {
   Table,
   TableBody,
@@ -308,7 +309,7 @@ export default function TeacherAttendance({
               </div>
 
               <div className="flex items-center gap-2">
-                <Link href={`/teacher/attendance/manage?date=${new Date().toISOString().slice(0, 10)}`}>
+                <Link href={`/teacher/attendance/manage?date=${formatLocalDate()}`}>
                   <Button size="sm" className="gap-1.5 text-xs font-semibold shadow-2xs">
                     <Plus className="size-3.5" />
                     <span>Presensi Hari Ini</span>

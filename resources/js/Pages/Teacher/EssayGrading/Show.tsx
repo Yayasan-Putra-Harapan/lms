@@ -2,7 +2,7 @@ import * as React from "react"
 import { Head, Link, router } from "@inertiajs/react"
 import { TeacherLayout } from "@/Layouts/TeacherLayout"
 import { Button } from "@/components/Button"
-import { ArrowLeft, ChevronLeft, ChevronRight, Save, UserCheck } from "lucide-react"
+import { AlertCircle, ArrowLeft, ChevronLeft, ChevronRight, Save, UserCheck } from "lucide-react"
 
 interface EssayAnswerItem {
   answer_id: number
@@ -61,11 +61,13 @@ export default function EssayGradingShow({ exam, attempts = [], initialAttemptId
   })
 
   const [savingAttemptId, setSavingAttemptId] = React.useState<number | null>(null)
+  const [validationErrors, setValidationErrors] = React.useState<string[]>([])
 
   const currentAttempt = attempts[currentIndex] ?? null
 
   const handleSaveAttempt = (attempt: AttemptItem) => {
     setSavingAttemptId(attempt.attempt_id)
+    setValidationErrors([])
     const scores = attempt.essay_answers.map((ans) => {
       const raw = scoresMap[ans.answer_id]?.score ?? "0"
       const parsed = raw === "" ? 0 : Number(raw)
@@ -81,6 +83,12 @@ export default function EssayGradingShow({ exam, attempts = [], initialAttemptId
       { scores },
       {
         preserveScroll: true,
+        onError: (errors) => {
+          setValidationErrors(Object.values(errors).filter(Boolean))
+        },
+        onSuccess: () => {
+          setValidationErrors([])
+        },
         onFinish: () => setSavingAttemptId(null),
       }
     )
@@ -180,6 +188,20 @@ export default function EssayGradingShow({ exam, attempts = [], initialAttemptId
                 )}
               </div>
             </div>
+
+            {/* Validation Error Alert */}
+            {validationErrors.length > 0 && (
+              <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-xs text-destructive flex items-start gap-2.5">
+                <AlertCircle className="size-4 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  {validationErrors.map((msg, i) => (
+                    <p key={i} className="font-medium">
+                      {msg}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Separate Card for Each Essay Question */}
             <div className="space-y-4">

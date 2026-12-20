@@ -67,7 +67,9 @@ export default function TeacherLearningIndex({
           <Badge variant="outline" className="gap-1.5 py-1 px-2.5">
             <Calendar className="size-3.5 text-primary" />
             <span>
-              Semester {activeAcademicYear.semester} ({activeAcademicYear.nama})
+              {activeAcademicYear.nama.toLowerCase().includes("semester")
+                ? activeAcademicYear.nama
+                : `Semester ${activeAcademicYear.semester} (${activeAcademicYear.nama})`}
             </span>
           </Badge>
         )

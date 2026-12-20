@@ -34,11 +34,15 @@ class ExamController extends Controller
 
         $user = $request->user();
         $teacherId = $user->mdmTeacherId();
-        $classesMap = $this->mdm->getClasses()->keyBy('id');
+        $activeYear = $this->mdm->getActiveAcademicYear();
+        $activeClasses = $this->mdm->getClasses(null, $activeYear['id'] ?? null);
+        $classesMap = $activeClasses->keyBy('id');
+        $activeClassIds = $activeClasses->pluck('id')->all();
         $subjectsMap = $this->mdm->getSubjects()->keyBy('id');
 
         $courses = ClassSubjectTeacher::query()
             ->where('teacher_id', $teacherId)
+            ->when($activeYear !== null, fn ($q) => $q->whereIn('student_class_id', $activeClassIds))
             ->with(['topics:id,class_subject_teacher_id,title,order'])
             ->get()
             ->map(function (ClassSubjectTeacher $cst) use ($classesMap, $subjectsMap): array {

@@ -379,29 +379,32 @@ export default function TeacherExamShow({
 
         {/* Tab 2: Hasil Siswa */}
         {activeTab === "results" && (
-          <div className="rounded-xl border border-border bg-card overflow-hidden">
-            <TableToolbar
-              searchValue={resultSearch}
-              onSearchChange={setResultSearch}
-              searchPlaceholder="Cari nama atau NISN siswa..."
-              filters={[
-                {
-                  key: "status",
-                  label: "Status Pengerjaan",
-                  value: resultStatusFilter,
-                  onChange: setResultStatusFilter,
-                  options: [
-                    { value: "all", label: "Semua Status" },
-                    { value: "graded", label: "Selesai Dinilai" },
-                    { value: "needs_essay_grading", label: "Menunggu Koreksi Esai" },
-                    { value: "in_progress", label: "Sedang Mengerjakan" },
-                    { value: "not_started", label: "Belum Mengerjakan" },
-                  ],
-                },
-              ]}
-              onResetFilters={() => setResultStatusFilter("all")}
-            />
-            <Table>
+          <div className="rounded-xl border border-border bg-card">
+            <div className="px-4 py-3 border-b border-border bg-muted/10 rounded-t-xl">
+              <TableToolbar
+                searchValue={resultSearch}
+                onSearchChange={setResultSearch}
+                searchPlaceholder="Cari nama atau NISN siswa..."
+                filters={[
+                  {
+                    key: "status",
+                    label: "Status Pengerjaan",
+                    value: resultStatusFilter,
+                    onChange: setResultStatusFilter,
+                    options: [
+                      { value: "all", label: "Semua Status" },
+                      { value: "graded", label: "Selesai Dinilai" },
+                      { value: "needs_essay_grading", label: "Menunggu Koreksi Esai" },
+                      { value: "in_progress", label: "Sedang Mengerjakan" },
+                      { value: "not_started", label: "Belum Mengerjakan" },
+                    ],
+                  },
+                ]}
+                onResetFilters={() => setResultStatusFilter("all")}
+              />
+            </div>
+            <div className="overflow-x-auto">
+              <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-12 text-center">No</TableHead>
@@ -487,7 +490,8 @@ export default function TeacherExamShow({
                   ))
                 )}
               </TableBody>
-            </Table>
+              </Table>
+            </div>
             <TablePagination
               page={resultPagination.page}
               totalPages={resultPagination.totalPages}

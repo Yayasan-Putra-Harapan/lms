@@ -28,6 +28,7 @@ class DashboardController extends Controller
         $activeAcademicYear = $this->mdm->getActiveAcademicYear();
         $allClasses = $this->mdm->getClasses(null, $activeAcademicYear['id'] ?? null);
         $classesMap = $allClasses->keyBy('id');
+        $activeClassIds = $allClasses->pluck('id')->all();
         $subjectsMap = $this->mdm->getSubjects()->keyBy('id');
 
         $homeroomClass = $allClasses->firstWhere('homeroom_teacher_id', $teacherId);
@@ -36,6 +37,7 @@ class DashboardController extends Controller
             : 0;
 
         $teachingAssignments = ClassSubjectTeacher::where('teacher_id', $teacherId)
+            ->when($activeAcademicYear !== null, fn ($q) => $q->whereIn('student_class_id', $activeClassIds))
             ->get()
             ->map(function (ClassSubjectTeacher $cst) use ($classesMap, $subjectsMap): array {
                 $cls = $classesMap->get($cst->student_class_id);

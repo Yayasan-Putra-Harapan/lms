@@ -74,7 +74,7 @@ interface SubmissionItem {
   student_nis: string
   submitted_at: string | null
   is_late: boolean
-  status: "graded" | "submitted" | "not_submitted"
+  status: "graded" | "submitted" | "late" | "not_submitted"
   score: number | null
   feedback: string | null
   graded_at: string | null
@@ -136,7 +136,7 @@ export default function AssignmentShow({ assignment, stats, submissions, topics 
     if (!matchesSearch) return false
 
     if (statusFilter === "all") return true
-    if (statusFilter === "submitted") return item.status === "submitted"
+    if (statusFilter === "submitted") return item.status === "submitted" || item.status === "late"
     if (statusFilter === "graded") return item.status === "graded"
     if (statusFilter === "not_submitted") return item.status === "not_submitted"
 
@@ -251,7 +251,7 @@ export default function AssignmentShow({ assignment, stats, submissions, topics 
                 <div>
                   <p className="text-muted-foreground font-medium">Lampiran Soal</p>
                   <a
-                    href={`/storage/${assignment.file_path}`}
+                    href={assignment.file_path}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="font-semibold text-primary hover:underline inline-flex items-center gap-1 mt-0.5"
@@ -319,8 +319,8 @@ export default function AssignmentShow({ assignment, stats, submissions, topics 
         </div>
 
         {/* Submissions Table & Filter Controls */}
-        <div className="rounded-xl border border-border bg-card shadow-2xs overflow-hidden">
-          <div className="px-4 py-3.5 border-b border-border">
+        <div className="rounded-xl border border-border bg-card shadow-2xs">
+          <div className="px-4 py-3.5 border-b border-border rounded-t-xl">
             <h2 className="text-base font-bold text-foreground">
               Daftar Pengumpulan Tugas Siswa
             </h2>
@@ -328,35 +328,37 @@ export default function AssignmentShow({ assignment, stats, submissions, topics 
               Periksa lembar jawaban, berikan umpan balik, dan masukkan nilai siswa.
             </p>
           </div>
-          <TableToolbar
-            searchValue={search}
-            onSearchChange={setSearch}
-            searchPlaceholder="Cari nama atau NIS..."
-            filters={[
-              {
-                key: "status",
-                label: "Status Pengumpulan",
-                value: statusFilter,
-                onChange: (val) => setStatusFilter(val as typeof statusFilter),
-                options: [
-                  { value: "all", label: `Semua (${submissions.length})` },
-                  {
-                    value: "submitted",
-                    label: `Perlu Dinilai (${submissions.filter((s) => s.status === "submitted").length})`,
-                  },
-                  {
-                    value: "graded",
-                    label: `Sudah Dinilai (${submissions.filter((s) => s.status === "graded").length})`,
-                  },
-                  {
-                    value: "not_submitted",
-                    label: `Belum Mengumpulkan (${submissions.filter((s) => s.status === "not_submitted").length})`,
-                  },
-                ],
-              },
-            ]}
-            onResetFilters={() => setStatusFilter("all")}
-          />
+          <div className="px-4 py-3 border-b border-border bg-muted/10">
+            <TableToolbar
+              searchValue={search}
+              onSearchChange={setSearch}
+              searchPlaceholder="Cari nama atau NISN..."
+              filters={[
+                {
+                  key: "status",
+                  label: "Status Pengumpulan",
+                  value: statusFilter,
+                  onChange: (val) => setStatusFilter(val as typeof statusFilter),
+                  options: [
+                    { value: "all", label: `Semua (${submissions.length})` },
+                    {
+                      value: "submitted",
+                      label: `Perlu Dinilai (${submissions.filter((s) => s.status === "submitted" || s.status === "late").length})`,
+                    },
+                    {
+                      value: "graded",
+                      label: `Sudah Dinilai (${submissions.filter((s) => s.status === "graded").length})`,
+                    },
+                    {
+                      value: "not_submitted",
+                      label: `Belum Mengumpulkan (${submissions.filter((s) => s.status === "not_submitted").length})`,
+                    },
+                  ],
+                },
+              ]}
+              onResetFilters={() => setStatusFilter("all")}
+            />
+          </div>
 
           <div className="overflow-x-auto">
             <Table>
@@ -404,7 +406,7 @@ export default function AssignmentShow({ assignment, stats, submissions, topics 
                             Sudah Dinilai
                           </span>
                         )}
-                        {sub.status === "submitted" && (
+                        {(sub.status === "submitted" || sub.status === "late") && (
                           <span className="inline-block px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-300">
                             Perlu Dinilai
                           </span>
@@ -417,9 +419,9 @@ export default function AssignmentShow({ assignment, stats, submissions, topics 
                       </TableCell>
                       <TableCell>
                         <div className="space-y-1 max-w-xs">
-                          {sub.file_path && (
+                          {sub.file_path && sub.id && (
                             <a
-                              href={`/storage/${sub.file_path}`}
+                              href={`/teacher/assignments/${assignment.id}/submissions/${sub.id}/file`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center text-xs text-primary hover:underline font-medium"

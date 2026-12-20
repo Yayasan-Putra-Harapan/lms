@@ -1,8 +1,9 @@
 import * as React from "react"
 import { Head, Link, useForm } from "@inertiajs/react"
 import { StudentLayout } from "@/Layouts/StudentLayout"
+import { Badge } from "@/components/Badge"
 import { Button } from "@/components/Button"
-import { ArrowLeft, Calendar, CheckCircle2, Clock, Download, Upload } from "lucide-react"
+import { ArrowLeft, Calendar, CheckCircle2, Clock, Download, FileText, Upload } from "lucide-react"
 
 interface Props {
   assignment: {
@@ -60,13 +61,34 @@ export default function StudentAssignmentShow({ assignment, submission, canSubmi
       <Head title={`Tugas: ${assignment.title}`} />
 
       <div className="space-y-5">
-        <div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <Link href={`/student/courses/${assignment.course_id}`}>
             <Button size="sm" variant="outline" className="gap-1.5 text-xs bg-card">
               <ArrowLeft className="size-3.5" />
               <span>Kembali ke Mata Pelajaran</span>
             </Button>
           </Link>
+
+          {submission ? (
+            <Badge
+              variant={submission.status === "late" ? "warning" : "success"}
+              className="gap-1.5 px-3 py-1 text-xs"
+            >
+              <CheckCircle2 className="size-3.5" />
+              <span>
+                {submission.status === "graded"
+                  ? "Sudah Dinilai"
+                  : submission.status === "late"
+                    ? "Sudah Dikumpulkan (Terlambat)"
+                    : "Sudah Dikumpulkan"}
+              </span>
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="gap-1.5 px-3 py-1 text-xs">
+              <Clock className="size-3.5" />
+              <span>Belum Dikumpulkan</span>
+            </Badge>
+          )}
         </div>
 
         {/* Assignment Details Card */}
@@ -121,14 +143,61 @@ export default function StudentAssignmentShow({ assignment, submission, canSubmi
 
         {/* Submission Form */}
         <div className="rounded-xl border border-border bg-card p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-border pb-3">
-            <h3 className="text-sm font-semibold text-foreground">Pengumpulan Tugas Anda</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm font-semibold text-foreground">Pengumpulan Tugas Anda</h3>
+              {submission && (
+                <Badge variant={submission.status === "late" ? "warning" : "success"} className="text-[11px]">
+                  {submission.status === "graded"
+                    ? "Dinilai"
+                    : submission.status === "late"
+                      ? "Terkumpul (Terlambat)"
+                      : "Terkumpul"}
+                </Badge>
+              )}
+            </div>
             {submission && (
               <span className="text-[11px] text-muted-foreground">
-                Terakhir dikirim: {submission.formatted_submitted_at}
+                Dikirim: {submission.formatted_submitted_at}
               </span>
             )}
           </div>
+
+          {submission && (
+            <div
+              className={`rounded-xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
+                submission.status === "late"
+                  ? "border-amber-200 bg-amber-50/70 text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/20 dark:text-amber-200"
+                  : "border-emerald-200 bg-emerald-50/70 text-emerald-900 dark:border-emerald-800/60 dark:bg-emerald-950/20 dark:text-emerald-200"
+              }`}
+            >
+              <div className="flex items-start gap-2.5">
+                <CheckCircle2 className="size-4 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <p className="font-semibold">
+                    Tugas sudah dikumpulkan pada {submission.formatted_submitted_at}.
+                  </p>
+                  {canSubmit && (
+                    <p className="text-[11px] opacity-85">
+                      Anda masih dapat memperbarui jawaban atau berkas sebelum dinilai oleh guru.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {submission.file_url && (
+                <a
+                  href={submission.file_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-card/80 border border-border text-foreground hover:bg-card font-medium shrink-0 self-start sm:self-center"
+                >
+                  <FileText className="size-3.5 text-primary" />
+                  <span className="max-w-[180px] truncate">{submission.file_name || "Berkas Jawaban"}</span>
+                </a>
+              )}
+            </div>
+          )}
 
           {canSubmit ? (
             <form onSubmit={handleSubmit} className="space-y-4">

@@ -78,6 +78,19 @@ export default function TeacherAttendanceManage({
     })),
   })
 
+  React.useEffect(() => {
+    setData({
+      student_class_id: homeroomClass.id,
+      date: selectedDate,
+      notes: attendanceNotes,
+      records: students.map((s) => ({
+        student_id: s.student_id,
+        status: s.status,
+        notes: s.notes,
+      })),
+    })
+  }, [homeroomClass.id, selectedDate, attendanceNotes, students])
+
   // Handle changing status for a student
   const handleStatusChange = (studentId: number, status: "present" | "sick" | "permit" | "absent") => {
     setData(
@@ -205,8 +218,8 @@ export default function TeacherAttendanceManage({
         </div>
 
         {/* Student Attendance Table */}
-        <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
-          <div className="p-4 border-b border-border flex items-center justify-between gap-4">
+        <div className="rounded-xl border border-border bg-card shadow-xs">
+          <div className="p-4 border-b border-border flex items-center justify-between gap-4 rounded-t-xl">
             <div className="flex items-center gap-2">
               <Users className="size-4 text-primary" />
               <h3 className="text-sm font-semibold tracking-tight text-foreground">
@@ -242,7 +255,7 @@ export default function TeacherAttendanceManage({
                   { value: "present", label: "Hadir" },
                   { value: "sick", label: "Sakit" },
                   { value: "permit", label: "Izin" },
-                  { value: "absent", label: "Alpa" },
+                  { value: "absent", label: "Alfa" },
                 ],
               },
             ]}
@@ -263,7 +276,9 @@ export default function TeacherAttendanceManage({
                 {recordPagination.paginatedItems.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={4} className="text-center py-8 text-xs text-muted-foreground">
-                      Tidak ditemukan siswa yang sesuai dengan pencarian atau filter.
+                      {students.length === 0
+                        ? "Belum ada siswa yang terdaftar di rombongan belajar ini."
+                        : "Tidak ditemukan siswa yang sesuai dengan pencarian atau filter."}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -359,7 +374,7 @@ export default function TeacherAttendanceManage({
           />
 
           {/* Bottom Actions & Notes */}
-          <div className="p-5 border-t border-border bg-muted/10 space-y-4">
+          <div className="p-5 border-t border-border bg-muted/10 space-y-4 rounded-b-xl">
             <div className="space-y-1.5">
               <label htmlFor="notes" className="text-xs font-medium text-foreground block">
                 Catatan Sesi Presensi Kelas (Opsional)

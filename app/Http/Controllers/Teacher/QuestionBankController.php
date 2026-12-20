@@ -31,9 +31,12 @@ class QuestionBankController extends Controller
     {
         $user = $request->user();
         $teacherId = $user->mdmTeacherId();
+        $activeYear = $this->mdm->getActiveAcademicYear();
+        $activeClasses = $this->mdm->getClasses(null, $activeYear['id'] ?? null);
         $subjectsMap = $this->mdm->getSubjects()->keyBy('id');
         $unitsMap = $this->mdm->getUnits()->keyBy('id');
-        $classesMap = $this->mdm->getClasses()->keyBy('id');
+        $classesMap = $activeClasses->keyBy('id');
+        $activeClassIds = $activeClasses->pluck('id')->all();
 
         $banks = QuestionBank::query()
             ->where('teacher_id', $teacherId)
@@ -61,6 +64,7 @@ class QuestionBankController extends Controller
 
         $teachingMeta = ClassSubjectTeacher::query()
             ->where('teacher_id', $teacherId)
+            ->when($activeYear !== null, fn ($q) => $q->whereIn('student_class_id', $activeClassIds))
             ->get();
 
         $subjects = $teachingMeta
@@ -149,6 +153,10 @@ class QuestionBankController extends Controller
             'description' => ['nullable', 'string', 'max:1000'],
         ]);
 
+        if (! $this->mdm->findSubject((int) $validated['subject_id'])) {
+            return back()->with('error', 'Mata pelajaran tidak valid di Master Data.');
+        }
+
         $questionBank->update($validated);
 
         return back()->with('success', 'Informasi Bank Soal berhasil diperbarui.');
@@ -183,8 +191,6 @@ class QuestionBankController extends Controller
         if ($questionBank->teacher_id !== $request->user()->mdmTeacherId()) {
             abort(403, 'Akses ditolak.');
         }
-
-        $questionBank->load(['subject:id,name,code', 'school:id,nama_unit']);
 
         $questions = $questionBank->questions()
             ->with('options')

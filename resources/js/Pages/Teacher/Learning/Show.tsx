@@ -40,6 +40,7 @@ import {
 } from "@/components/Table"
 import { TableToolbar } from "@/components/TableToolbar"
 import { TablePagination, useTablePagination } from "@/components/TablePagination"
+import { formatLocalDate, formatLocalDateTime } from "@/lib/date"
 
 interface MaterialItem {
   id: number
@@ -145,7 +146,7 @@ export default function TeacherLearningShow({
   const topicForm = useForm({
     title: "",
     order: topics.length + 1,
-    date: new Date().toISOString().slice(0, 10),
+    date: formatLocalDate(),
     description: "",
     is_published: true,
   })
@@ -183,7 +184,7 @@ export default function TeacherLearningShow({
       topicForm.setData({
         title: `Pertemuan ${topics.length + 1}`,
         order: topics.length + 1,
-        date: new Date().toISOString().slice(0, 10),
+        date: formatLocalDate(),
         description: "",
         is_published: true,
       })
@@ -331,7 +332,7 @@ export default function TeacherLearningShow({
       const nextWeek = new Date()
       nextWeek.setDate(nextWeek.getDate() + 7)
       nextWeek.setHours(23, 59, 0, 0)
-      const formattedDeadline = nextWeek.toISOString().slice(0, 16)
+      const formattedDeadline = formatLocalDateTime(nextWeek)
 
       assignmentForm.setData({
         title: "",
@@ -930,8 +931,8 @@ export default function TeacherLearningShow({
 
         {/* Tab 3: Daftar Siswa Kelas */}
         {activeTab === "students" && (
-          <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
-            <div className="p-4 border-b border-border">
+          <div className="rounded-xl border border-border bg-card shadow-xs">
+            <div className="p-4 border-b border-border rounded-t-xl">
               <h3 className="text-md font-semibold tracking-tight text-foreground">
                 Daftar Siswa Terdaftar ({students.length} Siswa)
               </h3>
@@ -940,11 +941,13 @@ export default function TeacherLearningShow({
               </p>
             </div>
 
-            <TableToolbar
-              searchValue={studentSearch}
-              onSearchChange={setStudentSearch}
-              searchPlaceholder="Cari nama, NISN, atau email siswa..."
-            />
+            <div className="px-4 py-3 border-b border-border bg-muted/10">
+              <TableToolbar
+                searchValue={studentSearch}
+                onSearchChange={setStudentSearch}
+                searchPlaceholder="Cari nama, NISN, atau email siswa..."
+              />
+            </div>
 
             <div className="overflow-x-auto">
               <Table>

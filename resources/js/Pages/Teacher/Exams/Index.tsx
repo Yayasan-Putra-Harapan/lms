@@ -6,6 +6,7 @@ import { Badge } from "@/components/Badge"
 import { Modal } from "@/components/Modal"
 import { TableToolbar } from "@/components/TableToolbar"
 import { TablePagination, useTablePagination } from "@/components/TablePagination"
+import { formatLocalDateTime } from "@/lib/date"
 import {
   Plus,
   Calendar,
@@ -102,8 +103,8 @@ export default function TeacherExamsIndex({ exams = [], courses = [] }: Props) {
     title: "",
     category: "quiz" as ExamItem["category"],
     instructions: "",
-    start_at: defaultStart.toISOString().slice(0, 16),
-    end_at: defaultEnd.toISOString().slice(0, 16),
+    start_at: formatLocalDateTime(defaultStart),
+    end_at: formatLocalDateTime(defaultEnd),
     duration_minutes: 60,
     require_token: false,
     shuffle_questions: true,
