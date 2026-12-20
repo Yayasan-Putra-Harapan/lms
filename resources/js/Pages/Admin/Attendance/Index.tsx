@@ -20,6 +20,7 @@ import { Badge } from "@/components/Badge"
 import { Alert } from "@/components/Alert"
 import { TableToolbar } from "@/components/TableToolbar"
 import { TablePagination, useTablePagination } from "@/components/TablePagination"
+import { formatShortClassName } from "@/lib/utils"
 import {
   Table,
   TableBody,
@@ -134,7 +135,9 @@ export default function AdminAttendance({
           <Badge variant="outline" className="gap-1.5 py-1 px-2.5">
             <Calendar className="size-3.5 text-primary" />
             <span>
-              Semester {activeAcademicYear.semester} ({activeAcademicYear.nama})
+              {activeAcademicYear.nama.toLowerCase().includes("semester")
+                ? activeAcademicYear.nama
+                : `Semester ${activeAcademicYear.semester} (${activeAcademicYear.nama})`}
             </span>
           </Badge>
         )
@@ -288,7 +291,7 @@ export default function AdminAttendance({
                         {recapPagination.startItem + index}
                       </TableCell>
                       <TableCell className="font-semibold text-xs text-foreground">
-                        {cls.name}
+                        {formatShortClassName(cls.name)}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
                         {cls.school_name || "-"}
@@ -385,7 +388,7 @@ export default function AdminAttendance({
                         {session.formatted_date}
                       </TableCell>
                       <TableCell className="font-medium text-xs text-foreground">
-                        {session.class_name}
+                        {formatShortClassName(session.class_name)}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
                         {session.school_name || "-"}

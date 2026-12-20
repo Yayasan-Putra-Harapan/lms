@@ -135,6 +135,7 @@ class DashboardController extends Controller
         $classesMap = $allClasses->keyBy('id');
         $homeroomByTeacher = $allClasses->whereNotNull('homeroom_teacher_id')->keyBy('homeroom_teacher_id');
         $assignmentsByTeacher = ClassSubjectTeacher::whereIn('teacher_id', $scopedTeachers->pluck('id')->all())
+            ->when($activeAcademicYear !== null, fn ($q) => $q->whereIn('student_class_id', $allClasses->pluck('id')->all()))
             ->get()
             ->groupBy('teacher_id');
 

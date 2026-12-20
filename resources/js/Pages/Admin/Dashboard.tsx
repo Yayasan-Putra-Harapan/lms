@@ -10,11 +10,7 @@ import {
   CalendarCheck,
   CheckCircle,
   Sparkles,
-  UserCheck,
-  Search,
   ArrowRight,
-  Plus,
-  Pencil,
   BarChart3,
   Filter,
   RefreshCw,
@@ -25,8 +21,8 @@ import { Button } from "@/components/Button"
 import { PageBanner } from "@/components/PageBanner"
 import { StatCard } from "@/components/StatCard"
 import { SectionCard } from "@/components/SectionCard"
-import { TableToolbar } from "@/components/TableToolbar"
 import { TablePagination, useTablePagination } from "@/components/TablePagination"
+import { formatShortClassName } from "@/lib/utils"
 import {
   Table,
   TableBody,
@@ -114,16 +110,9 @@ export default function AdminDashboard({
   schools = [],
   selectedSchoolId = null,
   recentClasses = [],
-  teachers = [],
   activeAcademicYear,
   isYayasanAdmin,
 }: AdminDashboardProps) {
-  const [teacherSearch, setTeacherSearch] = React.useState("")
-  const [teacherRoleFilter, setTeacherRoleFilter] = React.useState<"all" | "homeroom" | "subject">("all")
-  const [teacherSchoolFilter, setTeacherSchoolFilter] = React.useState<string>(
-    selectedSchoolId ? String(selectedSchoolId) : "all"
-  )
-
   const handleSchoolChange = (schoolId: string) => {
     if (schoolId === "all") {
       router.get("/admin/dashboard", {}, { preserveState: true, preserveScroll: true })
@@ -136,44 +125,7 @@ export default function AdminDashboard({
     }
   }
 
-  const filteredTeachers = React.useMemo(() => {
-    return teachers.filter((teacher) => {
-      if (teacherRoleFilter === "homeroom" && !teacher.is_homeroom) return false
-      if (teacherRoleFilter === "subject" && teacher.is_homeroom) return false
-
-      if (teacherSchoolFilter !== "all" && String(teacher.school_id) !== teacherSchoolFilter) {
-        return false
-      }
-
-      if (!teacherSearch.trim()) return true
-      const term = teacherSearch.toLowerCase()
-      return (
-        teacher.name.toLowerCase().includes(term) ||
-        teacher.email.toLowerCase().includes(term) ||
-        teacher.identifier.toLowerCase().includes(term) ||
-        teacher.teaching_subjects.some((s) => s.toLowerCase().includes(term)) ||
-        teacher.teaching_classes.some((c) => c.toLowerCase().includes(term)) ||
-        (teacher.homeroom_class?.name && teacher.homeroom_class.name.toLowerCase().includes(term))
-      )
-    })
-  }, [teachers, teacherRoleFilter, teacherSchoolFilter, teacherSearch])
-
-  const teacherPagination = useTablePagination(filteredTeachers, 10, [
-    teacherRoleFilter,
-    teacherSchoolFilter,
-    teacherSearch,
-  ])
-
   const classPagination = useTablePagination(recentClasses, 8)
-
-  const getInitials = (name: string) => {
-    return name
-      .split(" ")
-      .map((n) => n[0])
-      .slice(0, 2)
-      .join("")
-      .toUpperCase()
-  }
 
   const getJenjangBadge = (jenjang: string) => {
     switch (jenjang) {
@@ -200,7 +152,13 @@ export default function AdminDashboard({
 
   return (
     <AdminLayout
-      title={isYayasanAdmin ? "Ringkasan Eksekutif Yayasan" : "Dashboard Administrator Unit Sekolah"}
+      title={
+        isYayasanAdmin
+          ? "Ringkasan Eksekutif Yayasan"
+          : schools[0]?.nama_unit
+            ? `Dashboard ${schools[0].nama_unit}`
+            : "Dashboard Sekolah"
+      }
       subtitle={
         isYayasanAdmin
           ? activeSelectedSchool
@@ -253,29 +211,23 @@ export default function AdminDashboard({
     >
       <Head title={isYayasanAdmin ? "Ringkasan Eksekutif Yayasan" : "Dashboard Admin"} />
 
-      {/* Hero Welcome Banner */}
-      <PageBanner
-        eyebrow={
-          <>
-            <Sparkles className="size-3.5" />
-            <span>
-              {isYayasanAdmin ? "Supervisi Terpadu Yayasan Putra Harapan" : "Akses Administrator Unit Sekolah"}
-            </span>
-          </>
-        }
-        title={
-          isYayasanAdmin
-            ? activeSelectedSchool
+      {/* Hero Welcome Banner (Khusus Admin Yayasan) */}
+      {isYayasanAdmin && (
+        <PageBanner
+          eyebrow={
+            <>
+              <Sparkles className="size-3.5" />
+              <span>Supervisi Terpadu Yayasan Putra Harapan</span>
+            </>
+          }
+          title={
+            activeSelectedSchool
               ? `Ringkasan Eksekutif: ${activeSelectedSchool.nama_unit}`
               : "Pusat Data & Analitik 7 Unit Sekolah"
-            : "Pusat Data Unit Sekolah"
-        }
-        description={
-          isYayasanAdmin
-            ? "Memantau performa makro 7 sekolah (Playgroup, TK, SD, SMP Reguler, SMP Boarding, SMA Reguler, dan SMA Boarding). Informasi tersinkronisasi otomatis dengan Master Data Management (MDM)."
-            : "Kelola data operasional sekolah Anda, pantau tenaga pendidik, rekap presensi harian siswa, dan pemantauan rombongan belajar."
-        }
-      />
+          }
+          description="Memantau performa makro 7 sekolah (Playgroup, TK, SD, SMP Reguler, SMP Boarding, SMA Reguler, dan SMA Boarding). Informasi tersinkronisasi otomatis dengan Master Data Management (MDM)."
+        />
+      )}
 
       {/* KPI Stats Cards - 5 Cards Responsif */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -290,39 +242,123 @@ export default function AdminDashboard({
         <StatCard
           label="Total Peserta Didik"
           value={`${stats.total_students} Siswa`}
-          subtext={`Di ${stats.total_classes} rombel kelas →`}
+          subtext={`Di ${stats.total_classes} rombel kelas`}
           icon={<GraduationCap className="size-5" />}
           tone="purple"
-          href="/admin/classes"
         />
 
         <StatCard
           label="Tenaga Pendidik"
           value={`${stats.total_teachers} Guru`}
-          subtext={isYayasanAdmin ? "Seluruh unit sekolah →" : "Kelola penugasan →"}
+          subtext={isYayasanAdmin ? "Seluruh unit sekolah" : "Terdaftar di MDM"}
           icon={<Users className="size-5" />}
           tone="navy"
-          href="/admin/teachers"
         />
 
         <StatCard
           label={isYayasanAdmin ? "Rata-rata Presensi" : "Presensi Siswa"}
           value={stats.overall_attendance_rate != null ? `${stats.overall_attendance_rate}%` : "-"}
-          subtext={stats.overall_attendance_rate != null ? "Tingkat kehadiran aktif →" : "Belum ada sesi presensi →"}
+          subtext={stats.overall_attendance_rate != null ? "Tingkat kehadiran aktif" : "Belum ada sesi presensi"}
           icon={<CalendarCheck className="size-5" />}
           tone="emerald"
-          href="/admin/attendance"
         />
 
         <StatCard
           label="Mata Pelajaran"
           value={`${stats.total_subjects} Mapel`}
-          subtext="Kurikulum semester →"
+          subtext="Kurikulum semester"
           icon={<BookOpen className="size-5" />}
           tone="amber"
-          href="/admin/subjects"
         />
       </div>
+
+      {/* Quick Action Card */}
+      <SectionCard
+        title="Akses Cepat Halaman Data"
+        subtitle="Buka rincian data operasional dan pemantauan akademik"
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <Link
+            href="/admin/teachers"
+            className="group p-3.5 rounded-xl border border-border/80 bg-muted/20 hover:bg-muted/40 hover:border-primary/40 transition-all flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="size-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <Users className="size-4" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-xs font-semibold text-foreground block truncate">
+                  Guru &amp; Tenaga Pendidik
+                </span>
+                <span className="text-[11px] text-muted-foreground block truncate">
+                  {stats.total_teachers} guru aktif
+                </span>
+              </div>
+            </div>
+            <ArrowRight className="size-4 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
+          </Link>
+
+          <Link
+            href="/admin/classes"
+            className="group p-3.5 rounded-xl border border-border/80 bg-muted/20 hover:bg-muted/40 hover:border-primary/40 transition-all flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="size-9 rounded-lg bg-purple-50 text-purple-600 dark:bg-purple-950/50 dark:text-purple-400 flex items-center justify-center shrink-0">
+                <GraduationCap className="size-4" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-xs font-semibold text-foreground block truncate">
+                  Rombongan Belajar
+                </span>
+                <span className="text-[11px] text-muted-foreground block truncate">
+                  {stats.total_classes} kelas • {stats.total_students} siswa
+                </span>
+              </div>
+            </div>
+            <ArrowRight className="size-4 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
+          </Link>
+
+          <Link
+            href="/admin/subjects"
+            className="group p-3.5 rounded-xl border border-border/80 bg-muted/20 hover:bg-muted/40 hover:border-primary/40 transition-all flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="size-9 rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <BookOpen className="size-4" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-xs font-semibold text-foreground block truncate">
+                  Mata Pelajaran
+                </span>
+                <span className="text-[11px] text-muted-foreground block truncate">
+                  {stats.total_subjects} mapel semester
+                </span>
+              </div>
+            </div>
+            <ArrowRight className="size-4 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
+          </Link>
+
+          <Link
+            href="/admin/attendance"
+            className="group p-3.5 rounded-xl border border-border/80 bg-muted/20 hover:bg-muted/40 hover:border-primary/40 transition-all flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="size-9 rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <CalendarCheck className="size-4" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-xs font-semibold text-foreground block truncate">
+                  {isYayasanAdmin ? "Rekap Presensi Terpadu" : "Presensi Harian Siswa"}
+                </span>
+                <span className="text-[11px] text-muted-foreground block truncate">
+                  {stats.overall_attendance_rate != null ? `Rata-rata ${stats.overall_attendance_rate}%` : "Lihat rekap harian"}
+                </span>
+              </div>
+            </div>
+            <ArrowRight className="size-4 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
+          </Link>
+        </div>
+      </SectionCard>
 
       {/* Matriks Komparasi 7 Unit Sekolah (KHUSUS ADMIN YAYASAN) */}
       {isYayasanAdmin && (
@@ -506,210 +542,10 @@ export default function AdminDashboard({
         </SectionCard>
       )}
 
-      {/* Prominent Section: Data Guru & Penugasan Mengajar */}
-      <SectionCard
-        title="Data Tenaga Pendidik & Penugasan Mengajar"
-        subtitle={
-          isYayasanAdmin
-            ? "Daftar guru terdaftar, status wali kelas, dan mata pelajaran yang diampu di unit sekolah"
-            : "Daftar seluruh guru unit sekolah, status wali kelas, dan mata pelajaran yang diampu"
-        }
-        badge={<Badge variant="secondary" className="text-xs">{filteredTeachers.length} Guru</Badge>}
-        actions={
-          <div className="flex items-center gap-1.5">
-            <Link href="/admin/teachers?action=create">
-              <Button size="xs" className="gap-1 text-xs shrink-0 font-semibold">
-                <Plus className="size-3" />
-                <span>Tambah Guru</span>
-              </Button>
-            </Link>
-            <Link href="/admin/teachers">
-              <Button size="xs" variant="outline" className="gap-1 text-xs shrink-0">
-                <span>Kelola Semua</span>
-                <ArrowRight className="size-3" />
-              </Button>
-            </Link>
-          </div>
-        }
-        noPadding
-      >
-        <div className="px-5 py-3.5 border-b border-border/80 bg-muted/15">
-          <TableToolbar
-            searchValue={teacherSearch}
-            onSearchChange={setTeacherSearch}
-            searchPlaceholder="Cari nama, NIP, mapel, rombel..."
-            filters={[
-              ...(isYayasanAdmin && schools.length > 0
-                ? [
-                    {
-                      key: "school",
-                      label: "Unit Sekolah",
-                      value: teacherSchoolFilter,
-                      onChange: setTeacherSchoolFilter,
-                      options: [
-                        { value: "all", label: "Semua Sekolah" },
-                        ...schools.map((s) => ({ value: String(s.id), label: s.nama_unit })),
-                      ],
-                    },
-                  ]
-                : []),
-              {
-                key: "role",
-                label: "Peran Guru",
-                value: teacherRoleFilter,
-                onChange: (val) => setTeacherRoleFilter(val as "all" | "homeroom" | "subject"),
-                options: [
-                  { value: "all", label: `Semua (${teachers.length})` },
-                  { value: "homeroom", label: `Wali Kelas (${teachers.filter((t) => t.is_homeroom).length})` },
-                  { value: "subject", label: `Guru Mapel (${teachers.filter((t) => !t.is_homeroom).length})` },
-                ],
-              },
-            ]}
-            onResetFilters={() => {
-              setTeacherSchoolFilter("all")
-              setTeacherRoleFilter("all")
-            }}
-          />
-        </div>
-
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-12 text-center">No</TableHead>
-              <TableHead>Guru &amp; Identitas</TableHead>
-              {isYayasanAdmin && <TableHead>Unit Sekolah</TableHead>}
-              <TableHead>Peran / Wali Kelas</TableHead>
-              <TableHead>Mata Pelajaran yang Diampu</TableHead>
-              <TableHead>Rombel Kelas yang Diajar</TableHead>
-              <TableHead className="text-center">Beban Mengajar</TableHead>
-              <TableHead className="text-right">Aksi</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {teacherPagination.paginatedItems.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={isYayasanAdmin ? 8 : 7}
-                  className="text-center py-8 text-xs text-muted-foreground"
-                >
-                  Tidak ada data guru yang cocok dengan filter.
-                </TableCell>
-              </TableRow>
-            ) : (
-              teacherPagination.paginatedItems.map((teacher, index) => (
-                <TableRow key={teacher.id}>
-                  <TableCell className="text-center font-mono text-xs text-muted-foreground">
-                    {teacherPagination.startItem + index}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-3">
-                      <div className="size-8 rounded-full bg-brand-soft text-brand-deep dark:text-primary font-bold text-xs flex items-center justify-center shrink-0">
-                        {getInitials(teacher.name)}
-                      </div>
-                      <div>
-                        <span className="font-semibold text-xs text-foreground block">
-                          {teacher.name}
-                        </span>
-                        <span className="text-[11px] text-muted-foreground font-mono block">
-                          NIP: {teacher.identifier}
-                        </span>
-                        <span className="text-[11px] text-muted-foreground block">
-                          {teacher.email}
-                        </span>
-                      </div>
-                    </div>
-                  </TableCell>
-
-                  {isYayasanAdmin && (
-                    <TableCell>
-                      <Badge variant="outline" className="text-[11px]">
-                        {teacher.school_name || "-"}
-                      </Badge>
-                    </TableCell>
-                  )}
-
-                  <TableCell>
-                    {teacher.is_homeroom && teacher.homeroom_class ? (
-                      <Badge variant="info" className="text-xs gap-1">
-                        <UserCheck className="size-3" />
-                        <span>Wali {teacher.homeroom_class.name}</span>
-                      </Badge>
-                    ) : (
-                      <span className="text-xs text-muted-foreground inline-flex items-center gap-1.5">
-                        <span className="size-1.5 rounded-full bg-muted-foreground/60" />
-                        Guru Mapel
-                      </span>
-                    )}
-                  </TableCell>
-
-                  <TableCell>
-                    <div className="flex flex-wrap gap-1 max-w-xs">
-                      {teacher.teaching_subjects.length === 0 ? (
-                        <span className="text-xs text-muted-foreground italic">
-                          Belum ada mapel
-                        </span>
-                      ) : (
-                        teacher.teaching_subjects.map((sub, idx) => (
-                          <Badge key={idx} variant="secondary" className="text-[11px]">
-                            {sub}
-                          </Badge>
-                        ))
-                      )}
-                    </div>
-                  </TableCell>
-
-                  <TableCell>
-                    <div className="flex flex-wrap gap-1 max-w-xs">
-                      {teacher.teaching_classes.length === 0 ? (
-                        <span className="text-xs text-muted-foreground italic">-</span>
-                      ) : (
-                        teacher.teaching_classes.map((cls, idx) => (
-                          <Badge key={idx} variant="outline" className="text-[11px]">
-                            {cls}
-                          </Badge>
-                        ))
-                      )}
-                    </div>
-                  </TableCell>
-
-                  <TableCell className="text-center">
-                    <span className="text-xs font-semibold text-foreground block">
-                      {teacher.total_classes_taught} Rombel
-                    </span>
-                    <span className="text-[10px] text-muted-foreground block">
-                      {teacher.total_subjects_taught} Mapel
-                    </span>
-                  </TableCell>
-
-                  <TableCell className="text-right">
-                    <Link href="/admin/teachers">
-                      <Button size="xs" variant="outline" className="text-xs gap-1">
-                        <Pencil className="size-3" />
-                        <span>Edit</span>
-                      </Button>
-                    </Link>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-        <TablePagination
-          page={teacherPagination.page}
-          totalPages={teacherPagination.totalPages}
-          totalItems={teacherPagination.totalItems}
-          perPage={teacherPagination.perPage}
-          startItem={teacherPagination.startItem}
-          endItem={teacherPagination.endItem}
-          onPageChange={teacherPagination.setPage}
-          onPerPageChange={teacherPagination.setPerPage}
-        />
-      </SectionCard>
-
       {/* Secondary Grid: Unit Sekolah & Rombel Kelas */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {!isYayasanAdmin && (
-          <div className="lg:col-span-7">
+          <div className="lg:col-span-12">
             <SectionCard
               title="Informasi Unit Sekolah"
               subtitle="Identitas operasional unit sekolah Anda"
@@ -768,7 +604,7 @@ export default function AdminDashboard({
           </div>
         )}
 
-        <div className={!isYayasanAdmin ? "lg:col-span-5" : "lg:col-span-12"}>
+        <div className="lg:col-span-12">
           <SectionCard
             title="Rombongan Belajar & Wali Kelas Terkini"
             subtitle={
@@ -796,7 +632,7 @@ export default function AdminDashboard({
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-1.5">
                       <span className="font-semibold text-sm text-foreground group-hover:text-primary transition-colors">
-                        {cls.name}
+                        {formatShortClassName(cls.name)}
                       </span>
                       <Badge variant="outline" className="text-[10px]">
                         Tingkat {cls.level}

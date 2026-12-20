@@ -23,6 +23,7 @@ import { Button } from "@/components/Button"
 import { Badge } from "@/components/Badge"
 import { Alert } from "@/components/Alert"
 import { TableToolbar } from "@/components/TableToolbar"
+import { formatShortClassName } from "@/lib/utils"
 import { TablePagination, useTablePagination } from "@/components/TablePagination"
 import {
   Table,
@@ -402,7 +403,7 @@ export default function AdminTeachers({
                 Daftar Tenaga Pendidik &amp; Penugasan Mengajar
               </h3>
               <p className="text-xs text-muted-foreground">
-                Kelola identitas guru, tanggung jawab wali kelas, serta mata pelajaran yang diampu
+                Informasi identitas guru, tanggung jawab wali kelas, serta mata pelajaran yang diampu
               </p>
             </div>
             <Badge variant="outline" className="text-xs">
@@ -512,7 +513,7 @@ export default function AdminTeachers({
                         {teacher.is_homeroom && teacher.homeroom_class ? (
                           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary/10 text-primary border border-primary/20 text-xs font-semibold">
                             <UserCheck className="size-3.5" />
-                            <span>Wali {teacher.homeroom_class.name}</span>
+                            <span>Wali {formatShortClassName(teacher.homeroom_class.name)}</span>
                           </div>
                         ) : (
                           <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
@@ -547,7 +548,7 @@ export default function AdminTeachers({
                           ) : (
                             teacher.teaching_classes.map((cls, idx) => (
                               <Badge key={idx} variant="outline" className="text-[11px]">
-                                {cls}
+                                {formatShortClassName(cls)}
                               </Badge>
                             ))
                           )}
@@ -1140,7 +1141,7 @@ export default function AdminTeachers({
                       <UserCheck className="size-4 text-primary" />
                       <div>
                         <span className="font-semibold text-xs text-foreground block">
-                          Wali Kelas {detailTeacher.homeroom_class.name}
+                          Wali Kelas {formatShortClassName(detailTeacher.homeroom_class.name)}
                         </span>
                         <span className="text-[11px] text-muted-foreground">
                           Tingkat {detailTeacher.homeroom_class.level} • Berwenang mencatat presensi harian
@@ -1193,7 +1194,7 @@ export default function AdminTeachers({
                             </TableCell>
                             <TableCell className="text-xs font-semibold text-right">
                               <Badge variant="outline" className="text-[11px]">
-                                {asg.class_name}
+                                {formatShortClassName(asg.class_name)}
                               </Badge>
                             </TableCell>
                           </TableRow>

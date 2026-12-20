@@ -19,6 +19,7 @@ import { Badge } from "@/components/Badge"
 import { Alert } from "@/components/Alert"
 import { TableToolbar } from "@/components/TableToolbar"
 import { TablePagination, useTablePagination } from "@/components/TablePagination"
+import { formatShortClassName } from "@/lib/utils"
 import {
   Table,
   TableBody,
@@ -339,7 +340,7 @@ export default function AdminSubjects({
                           ) : (
                             sub.classes.map((c) => (
                               <Badge key={c.id} variant="outline" className="text-[11px]">
-                                {c.name}
+                                {formatShortClassName(c.name)}
                               </Badge>
                             ))
                           )}
@@ -582,7 +583,7 @@ export default function AdminSubjects({
                             {idx + 1}
                           </TableCell>
                           <TableCell className="font-semibold text-xs text-foreground">
-                            {asg.class_name}
+                            {formatShortClassName(asg.class_name)}
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground">
                             Tingkat {asg.class_level}

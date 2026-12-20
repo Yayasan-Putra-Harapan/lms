@@ -23,6 +23,7 @@ import { Badge } from "@/components/Badge"
 import { Alert } from "@/components/Alert"
 import { TableToolbar } from "@/components/TableToolbar"
 import { TablePagination, useTablePagination } from "@/components/TablePagination"
+import { formatShortClassName } from "@/lib/utils"
 import {
   Table,
   TableBody,
@@ -332,15 +333,18 @@ export default function AdminClasses({
 
   return (
     <AdminLayout
-      title="Manajemen Rombongan Belajar (Kelas)"
-      subtitle="Kelola struktur kelas, penetapan wali kelas, dan alokasi peserta didik per rombel"
+      title="Rombongan Belajar (Kelas)"
+      subtitle="Daftar struktur kelas, wali kelas, dan peserta didik per rombel pada tahun ajaran aktif"
       actions={
         <div className="flex items-center gap-2">
           {activeAcademicYear && (
             <Badge variant="outline" className="gap-1.5 py-1 px-2.5 hidden sm:inline-flex">
               <Calendar className="size-3.5 text-primary" />
               <span>
-                Tahun Ajaran {activeAcademicYear.nama} ({activeAcademicYear.semester})
+                {activeAcademicYear.nama.toLowerCase().includes("tahun ajaran") ||
+                activeAcademicYear.nama.toLowerCase().includes("semester")
+                  ? activeAcademicYear.nama
+                  : `Tahun Ajaran ${activeAcademicYear.nama} (${activeAcademicYear.semester})`}
               </span>
             </Badge>
           )}
@@ -508,7 +512,7 @@ export default function AdminClasses({
                       </TableCell>
                       <TableCell>
                         <span className="font-bold text-xs text-foreground block">
-                          {cls.name}
+                          {formatShortClassName(cls.name)}
                         </span>
                         <span className="text-[11px] text-muted-foreground block">
                           {cls.academic_year || "Tahun Ajaran Aktif"}
@@ -557,9 +561,9 @@ export default function AdminClasses({
                       <TableCell className="text-right">
                         <div className="inline-flex items-center gap-1.5 justify-end">
                           <Link href={`/admin/classes/${cls.id}`}>
-                            <Button size="xs" variant="default" className="text-xs gap-1">
-                              <Users className="size-3" />
-                              <span>Kelola</span>
+                            <Button size="xs" variant="outline" className="text-xs gap-1">
+                              <Eye className="size-3" />
+                              <span>Lihat</span>
                             </Button>
                           </Link>
                         </div>

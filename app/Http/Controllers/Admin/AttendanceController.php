@@ -81,6 +81,7 @@ class AttendanceController extends Controller
             ];
         })->values();
 
+        $totalSessionsAll = Attendance::whereIn('student_class_id', $classIds)->count();
         $totalAllRecords = AttendanceRecord::whereHas('attendance', fn ($q) => $q->whereIn('student_class_id', $classIds))->count();
         $totalPresentAll = AttendanceRecord::where('status', AttendanceStatus::Present->value)
             ->whereHas('attendance', fn ($q) => $q->whereIn('student_class_id', $classIds))
@@ -115,8 +116,10 @@ class AttendanceController extends Controller
                     'class_name' => $cls['name'] ?? '-',
                     'school_name' => $cls['school_name'] ?? '-',
                     'homeroom_teacher' => $teacher['name'] ?? ($cls['homeroom_teacher_name'] ?? '-'),
+                    'present' => $present,
                     'present_count' => $present,
                     'total_students' => $total,
+                    'rate' => $total > 0 ? (int) round(($present / $total) * 100) : 0,
                     'notes' => $att->notes ?: '-',
                 ];
             });
@@ -126,12 +129,14 @@ class AttendanceController extends Controller
             'selectedSchoolId' => $selectedSchoolId,
             'schools' => $schools,
             'summary' => [
+                'total_classes' => $classes->count(),
+                'total_sessions' => $totalSessionsAll,
                 'overall_rate' => $overallRate,
                 'total_records' => $totalAllRecords,
-                'present_count' => $totalPresentAll,
-                'sick_count' => $totalSickAll,
-                'permit_count' => $totalPermitAll,
-                'absent_count' => $totalAbsentAll,
+                'total_present' => $totalPresentAll,
+                'total_sick' => $totalSickAll,
+                'total_permit' => $totalPermitAll,
+                'total_absent' => $totalAbsentAll,
             ],
             'classRecaps' => $classRecaps,
             'recentSessions' => $recentSessions,

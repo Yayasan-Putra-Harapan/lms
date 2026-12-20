@@ -41,13 +41,16 @@ class TeacherController extends Controller
         $this->mdm->syncClassSubjectTeachers();
 
         $allTeachers = $this->mdm->getTeachers($selectedSchoolId);
-        $allClasses = $this->mdm->getClasses($selectedSchoolId);
+        $allClasses = $this->mdm->getClasses($selectedSchoolId, $activeYear['id'] ?? null);
         $allSubjects = $this->mdm->getSubjects($selectedSchoolId);
 
-        $classesMap = $this->mdm->getClasses()->keyBy('id');
+        $activeClasses = $this->mdm->getClasses(null, $activeYear['id'] ?? null);
+        $classesMap = $activeClasses->keyBy('id');
+        $activeClassIds = $activeClasses->pluck('id')->all();
         $subjectsMap = $this->mdm->getSubjects()->keyBy('id');
-        $homeroomByTeacher = $this->mdm->getClasses()->whereNotNull('homeroom_teacher_id')->keyBy('homeroom_teacher_id');
+        $homeroomByTeacher = $activeClasses->whereNotNull('homeroom_teacher_id')->keyBy('homeroom_teacher_id');
         $assignmentsByTeacher = ClassSubjectTeacher::whereIn('teacher_id', $allTeachers->pluck('id')->all())
+            ->when($activeYear !== null, fn ($q) => $q->whereIn('student_class_id', $activeClassIds))
             ->get()
             ->groupBy('teacher_id');
 

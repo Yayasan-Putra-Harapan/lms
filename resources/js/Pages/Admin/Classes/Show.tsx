@@ -30,6 +30,7 @@ import {
 } from "@/components/Table"
 import { TableToolbar } from "@/components/TableToolbar"
 import { TablePagination, useTablePagination } from "@/components/TablePagination"
+import { formatShortClassName } from "@/lib/utils"
 import {
   Dialog,
   DialogContent,
@@ -230,10 +231,17 @@ export default function AdminClassShow({
   const studentPagination = useTablePagination(filteredStudents, 10, [studentSearch])
   const subjectPagination = useTablePagination(teachingSubjects, 10)
 
+  const shortClassName = formatShortClassName(classData.name)
+  const academicYearLabel = classData.academic_year
+    ? /tahun ajaran|semester/i.test(classData.academic_year)
+      ? classData.academic_year
+      : `Tahun Ajaran ${classData.academic_year}`
+    : "Tahun Ajaran Aktif"
+
   return (
     <AdminLayout
-      title={`Detail Rombel: ${classData.name}`}
-      subtitle={`${classData.school_name || "Unit Sekolah"} • Tingkat ${classData.level} • Tahun Ajaran ${classData.academic_year || "Aktif"}`}
+      title={`Detail Rombel: ${shortClassName}`}
+      subtitle={`${classData.school_name || "Unit Sekolah"} • Tingkat ${classData.level} • ${academicYearLabel}`}
       actions={
         <Link href="/admin/classes">
           <Button variant="outline" size="sm" leftIcon={<ArrowLeft className="size-4" />} className="text-xs">
@@ -242,7 +250,7 @@ export default function AdminClassShow({
         </Link>
       }
     >
-      <Head title={`${classData.name} - Manajemen Kelas`} />
+      <Head title={`${shortClassName} - Detail Rombel`} />
 
       <div className="space-y-6">
         {/* Class Overview Banner Card */}
@@ -254,7 +262,7 @@ export default function AdminClassShow({
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <h2 className="text-lg font-bold text-foreground">{classData.name}</h2>
+                  <h2 className="text-lg font-bold text-foreground">{shortClassName}</h2>
                   <Badge variant="secondary" className="text-xs">
                     Tingkat {classData.level}
                   </Badge>
@@ -315,12 +323,14 @@ export default function AdminClassShow({
 
         {/* TAB 1: DAFTAR PESERTA DIDIK */}
         {activeTab === "students" && (
-          <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden space-y-0">
-            <TableToolbar
-              searchValue={studentSearch}
-              onSearchChange={setStudentSearch}
-              searchPlaceholder="Cari nama, NISN, atau email siswa..."
-            />
+          <div className="rounded-xl border border-border bg-card shadow-xs space-y-0">
+            <div className="px-5 py-3.5 border-b border-border/80 bg-muted/15 rounded-t-xl">
+              <TableToolbar
+                searchValue={studentSearch}
+                onSearchChange={setStudentSearch}
+                searchPlaceholder="Cari nama, NISN, atau email siswa..."
+              />
+            </div>
 
             <div className="overflow-x-auto">
               <Table>
@@ -384,7 +394,7 @@ export default function AdminClassShow({
                   Daftar Mata Pelajaran & Tenaga Pendidik Pengampu
                 </h3>
                 <p className="text-[11px] text-muted-foreground">
-                  Plotting mata pelajaran dan guru yang aktif mengajar di {classData.name} semester ini (sumber data MDM)
+                  Plotting mata pelajaran dan guru yang aktif mengajar di {shortClassName} semester ini (sumber data MDM)
                 </p>
               </div>
               <div className="flex items-center gap-2">

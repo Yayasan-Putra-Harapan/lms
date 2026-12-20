@@ -39,10 +39,14 @@ class SubjectController extends Controller
 
         $this->mdm->syncClassSubjectTeachers();
 
+        $activeYear = $this->mdm->getActiveAcademicYear();
         $rawSubjects = $this->mdm->getSubjects($selectedSchoolId);
         $teachersMap = $this->mdm->getTeachers()->keyBy('id');
-        $classesMap = $this->mdm->getClasses()->keyBy('id');
+        $activeClasses = $this->mdm->getClasses(null, $activeYear['id'] ?? null);
+        $classesMap = $activeClasses->keyBy('id');
+        $activeClassIds = $activeClasses->pluck('id')->all();
         $assignmentsBySubject = ClassSubjectTeacher::whereIn('subject_id', $rawSubjects->pluck('id')->all())
+            ->when($activeYear !== null, fn ($q) => $q->whereIn('student_class_id', $activeClassIds))
             ->get()
             ->groupBy('subject_id');
 

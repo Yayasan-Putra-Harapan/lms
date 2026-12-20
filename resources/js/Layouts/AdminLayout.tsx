@@ -9,7 +9,6 @@ import {
   BookOpen,
   CalendarCheck,
   FileSpreadsheet,
-  ClipboardList,
   Building2,
 } from "lucide-react"
 import { PageProps } from "@/types"
@@ -60,13 +59,6 @@ export function AdminLayout({
       icon: CalendarCheck,
     },
     {
-      title: "Modul CBT & Bank Soal",
-      href: "#",
-      icon: ClipboardList,
-      badge: "Fase TA",
-      disabled: true,
-    },
-    {
       title: "Kalkulasi Nilai",
       href: "#",
       icon: FileSpreadsheet,
@@ -100,13 +92,6 @@ export function AdminLayout({
       title: "Presensi Harian Siswa",
       href: "/admin/attendance",
       icon: CalendarCheck,
-    },
-    {
-      title: "Modul CBT",
-      href: "#",
-      icon: ClipboardList,
-      badge: "Fase TA",
-      disabled: true,
     },
     {
       title: "Kalkulasi Nilai",
