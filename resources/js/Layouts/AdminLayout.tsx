@@ -39,12 +39,12 @@ export function AdminLayout({
       icon: LayoutDashboard,
     },
     {
-      title: "Manajemen Guru Yayasan",
+      title: "Data Guru Yayasan",
       href: "/admin/teachers",
       icon: Users,
     },
     {
-      title: "Manajemen Rombel & Siswa",
+      title: "Rombel & Siswa",
       href: "/admin/classes",
       icon: GraduationCap,
     },

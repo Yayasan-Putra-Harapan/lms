@@ -351,7 +351,7 @@ export default function AdminClasses({
         </div>
       }
     >
-      <Head title="Manajemen Kelas - Panel Admin" />
+      <Head title="Rombongan Belajar - Panel Admin" />
 
       <div className="space-y-6">
         {/* KPI Summary Cards */}

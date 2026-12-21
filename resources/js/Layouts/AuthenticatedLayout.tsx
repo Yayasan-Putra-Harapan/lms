@@ -331,11 +331,11 @@ export function AuthenticatedLayout({
       >
         {/* Top Navbar */}
         <header className="sticky top-0 z-30 h-16 bg-card/90 backdrop-blur-md border-b border-border/80 flex items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="p-2 -ml-2 rounded-lg text-muted-foreground hover:bg-muted lg:hidden cursor-pointer"
+              className="p-2 -ml-2 rounded-lg text-muted-foreground hover:bg-muted lg:hidden cursor-pointer shrink-0"
               aria-label="Buka menu"
             >
               <Menu className="size-5" />
@@ -343,7 +343,7 @@ export function AuthenticatedLayout({
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <span>LMS</span>
-                <ChevronRight className="size-3 text-muted-foreground/60" />
+                <ChevronRight className="size-3 text-muted-foreground/60 shrink-0" />
                 <span className="truncate">{roleDisplay}</span>
               </div>
               <h1 className="text-base sm:text-lg font-bold tracking-tight text-foreground leading-tight truncate">
@@ -355,7 +355,7 @@ export function AuthenticatedLayout({
           {/* Top Actions & User Chip */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {actions && (
-              <div className="hidden md:flex items-center gap-2">
+              <div className="hidden xl:flex items-center gap-2">
                 {actions}
               </div>
             )}
@@ -439,9 +439,9 @@ export function AuthenticatedLayout({
           </div>
         </header>
 
-        {/* Mobile Actions Bar (when actions exist on small screens) */}
+        {/* Secondary Actions Bar (when actions exist on screens smaller than xl) */}
         {actions && (
-          <div className="md:hidden border-b border-border/80 bg-card/70 px-4 py-2.5 flex flex-wrap items-center gap-2">
+          <div className="xl:hidden border-b border-border/80 bg-card/70 px-4 sm:px-6 py-2.5 flex flex-wrap items-center gap-2">
             {actions}
           </div>
         )}

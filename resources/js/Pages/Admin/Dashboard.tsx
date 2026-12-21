@@ -9,7 +9,6 @@ import {
   Calendar,
   CalendarCheck,
   CheckCircle,
-  Sparkles,
   ArrowRight,
   BarChart3,
   Filter,
@@ -18,7 +17,6 @@ import {
 } from "lucide-react"
 import { Badge } from "@/components/Badge"
 import { Button } from "@/components/Button"
-import { PageBanner } from "@/components/PageBanner"
 import { StatCard } from "@/components/StatCard"
 import { SectionCard } from "@/components/SectionCard"
 import { TablePagination, useTablePagination } from "@/components/TablePagination"
@@ -169,24 +167,26 @@ export default function AdminDashboard({
       actions={
         <div className="flex flex-wrap items-center gap-2">
           {activeAcademicYear && (
-            <Badge variant="outline" className="gap-1.5 py-1.5 px-3 rounded-lg">
-              <Calendar className="size-3.5 text-primary" />
+            <Badge variant="outline" className="gap-1.5 py-1.5 px-3 rounded-lg whitespace-nowrap">
+              <Calendar className="size-3.5 text-primary shrink-0" />
               <span>
-                T.A. {activeAcademicYear.nama} ({activeAcademicYear.semester})
+                {activeAcademicYear.nama.toLowerCase().includes("semester")
+                  ? activeAcademicYear.nama.replace(/^Tahun Ajaran\s+/i, "")
+                  : `${activeAcademicYear.nama} (${activeAcademicYear.semester})`}
               </span>
             </Badge>
           )}
 
           {isYayasanAdmin && schools.length > 0 && (
-            <div className="inline-flex items-center gap-1.5 bg-card border border-border rounded-lg px-2.5 py-1.5 shadow-2xs">
-              <Filter className="size-3.5 text-muted-foreground" />
+            <div className="inline-flex items-center gap-1.5 bg-card border border-border rounded-lg px-2.5 py-1.5 shadow-2xs max-w-[200px]">
+              <Filter className="size-3.5 text-muted-foreground shrink-0" />
               <select
                 aria-label="Filter Unit Sekolah"
                 value={selectedSchoolId ? String(selectedSchoolId) : "all"}
                 onChange={(e) => handleSchoolChange(e.target.value)}
-                className="text-xs bg-transparent border-0 text-foreground font-medium focus:ring-0 cursor-pointer pr-1 outline-none"
+                className="text-xs bg-transparent border-0 text-foreground font-medium focus:ring-0 cursor-pointer pr-1 outline-none truncate w-full"
               >
-                <option value="all">Semua Unit Yayasan ({schools.length} Sekolah)</option>
+                <option value="all">Semua Unit ({schools.length})</option>
                 {schools.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.nama_unit} ({s.kode_unit})
@@ -210,24 +210,6 @@ export default function AdminDashboard({
       }
     >
       <Head title={isYayasanAdmin ? "Ringkasan Eksekutif Yayasan" : "Dashboard Admin"} />
-
-      {/* Hero Welcome Banner (Khusus Admin Yayasan) */}
-      {isYayasanAdmin && (
-        <PageBanner
-          eyebrow={
-            <>
-              <Sparkles className="size-3.5" />
-              <span>Supervisi Terpadu Yayasan Putra Harapan</span>
-            </>
-          }
-          title={
-            activeSelectedSchool
-              ? `Ringkasan Eksekutif: ${activeSelectedSchool.nama_unit}`
-              : "Pusat Data & Analitik 7 Unit Sekolah"
-          }
-          description="Memantau performa makro 7 sekolah (Playgroup, TK, SD, SMP Reguler, SMP Boarding, SMA Reguler, dan SMA Boarding). Informasi tersinkronisasi otomatis dengan Master Data Management (MDM)."
-        />
-      )}
 
       {/* KPI Stats Cards - 5 Cards Responsif */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -364,7 +346,7 @@ export default function AdminDashboard({
       {isYayasanAdmin && (
         <SectionCard
           title="Matriks Komparasi 7 Unit Sekolah Yayasan"
-          subtitle="Ringkasan komparatif peserta didik, tenaga pendidik, rasio siswa:guru, dan performa presensi seluruh sekolah"
+          subtitle="Ringkasan komparatif peserta didik, tenaga pendidik, rombel, dan performa presensi seluruh sekolah"
           icon={<BarChart3 className="size-4" />}
           badge={<Badge variant="secondary" className="text-xs">{schools.length} Unit</Badge>}
           actions={
@@ -391,7 +373,6 @@ export default function AdminDashboard({
                 <TableHead>Kepala Sekolah</TableHead>
                 <TableHead className="text-center">Siswa</TableHead>
                 <TableHead className="text-center">Guru</TableHead>
-                <TableHead className="text-center">Rasio (G : S)</TableHead>
                 <TableHead className="text-center">Rombel</TableHead>
                 <TableHead className="text-center">Kehadiran</TableHead>
                 <TableHead className="text-center">Status MDM</TableHead>
@@ -401,7 +382,7 @@ export default function AdminDashboard({
             <TableBody>
               {schools.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={11} className="text-center py-8 text-xs text-muted-foreground">
+                  <TableCell colSpan={10} className="text-center py-8 text-xs text-muted-foreground">
                     Belum ada data unit sekolah yang terdaftar.
                   </TableCell>
                 </TableRow>
@@ -437,13 +418,6 @@ export default function AdminDashboard({
                       <TableCell className="text-center font-semibold text-xs text-foreground tabular-nums">
                         {school.total_guru}
                       </TableCell>
-                      <TableCell className="text-center">
-                        <span className="text-xs font-mono text-muted-foreground">
-                          {school.total_guru > 0
-                            ? `1 : ${school.student_teacher_ratio}`
-                            : "-"}
-                        </span>
-                      </TableCell>
                       <TableCell className="text-center font-medium text-xs tabular-nums">
                         {school.total_classes}
                       </TableCell>
@@ -466,22 +440,12 @@ export default function AdminDashboard({
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <Button
-                            size="xs"
-                            variant={isRowSelected ? "default" : "outline"}
-                            onClick={() => handleSchoolChange(isRowSelected ? "all" : String(school.id))}
-                            className="text-xs h-7 px-2"
-                          >
-                            {isRowSelected ? "Reset" : "Filter"}
+                        <Link href={`/admin/classes?school_id=${school.id}`}>
+                          <Button size="xs" variant="ghost" className="text-xs h-7 px-2 gap-1 text-muted-foreground hover:text-foreground">
+                            <span>Rombel</span>
+                            <ExternalLink className="size-3" />
                           </Button>
-                          <Link href={`/admin/classes?school_id=${school.id}`}>
-                            <Button size="xs" variant="ghost" className="text-xs h-7 px-2 gap-1 text-muted-foreground hover:text-foreground">
-                              <span>Rombel</span>
-                              <ExternalLink className="size-3" />
-                            </Button>
-                          </Link>
-                        </div>
+                        </Link>
                       </TableCell>
                     </TableRow>
                   )

@@ -323,22 +323,25 @@ export default function AdminTeachers({
 
   return (
     <AdminLayout
-      title="Manajemen Guru & Tenaga Pendidik"
-      subtitle="Pengelolaan data pendidik, penetapan wali kelas, dan penugasan mengajar mata pelajaran"
+      title="Guru & Tenaga Pendidik"
+      subtitle="Data pendidik, status wali kelas, dan penugasan mengajar mata pelajaran dari Master Data"
       actions={
         <div className="flex items-center gap-2">
           {activeAcademicYear && (
             <Badge variant="outline" className="gap-1.5 py-1 px-2.5 hidden sm:inline-flex">
               <Calendar className="size-3.5 text-primary" />
               <span>
-                Tahun Ajaran {activeAcademicYear.nama} ({activeAcademicYear.semester})
+                {activeAcademicYear.nama.toLowerCase().includes("tahun ajaran") ||
+                activeAcademicYear.nama.toLowerCase().includes("semester")
+                  ? activeAcademicYear.nama
+                  : `Tahun Ajaran ${activeAcademicYear.nama} (${activeAcademicYear.semester})`}
               </span>
             </Badge>
           )}
         </div>
       }
     >
-      <Head title="Manajemen Guru - Panel Admin" />
+      <Head title="Guru & Tenaga Pendidik - Panel Admin" />
 
       <div className="space-y-6">
         {/* KPI Summary Cards */}

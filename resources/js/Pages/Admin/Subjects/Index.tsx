@@ -172,7 +172,7 @@ export default function AdminSubjects({
 
   return (
     <AdminLayout
-      title="Manajemen Mata Pelajaran"
+      title="Mata Pelajaran"
       subtitle="Daftar kurikulum mata pelajaran dari Master Data (MDM) dan distribusi penugasan guru pengampu"
     >
       <Head title="Mata Pelajaran - Panel Admin" />
