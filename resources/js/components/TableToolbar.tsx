@@ -1,6 +1,12 @@
 import * as React from "react"
-import { Search, SlidersHorizontal, X, RotateCcw } from "lucide-react"
-import { Button } from "@/components/Button"
+import { Search, X, RotateCcw } from "lucide-react"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/Select"
 import { cn } from "cn"
 
 export interface FilterOption {
@@ -38,32 +44,6 @@ export function TableToolbar({
   align = "left",
   className,
 }: TableToolbarProps) {
-  const [open, setOpen] = React.useState(false)
-  const popoverRef = React.useRef<HTMLDivElement>(null)
-
-  React.useEffect(() => {
-    if (!open) return
-
-    const handleClickOutside = (event: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(event.target as Node)) {
-        setOpen(false)
-      }
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false)
-      }
-    }
-
-    document.addEventListener("mousedown", handleClickOutside)
-    document.addEventListener("keydown", handleKeyDown)
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside)
-      document.removeEventListener("keydown", handleKeyDown)
-    }
-  }, [open])
-
   const activeFilters = filters.filter((f) => {
     const def = f.defaultValue ?? "all"
     return f.value !== def && f.value !== ""
@@ -75,7 +55,6 @@ export function TableToolbar({
     } else {
       filters.forEach((f) => f.onChange(f.defaultValue ?? "all"))
     }
-    setOpen(false)
   }
 
   return (
@@ -110,80 +89,64 @@ export function TableToolbar({
             </div>
           )}
 
-          {filters.length > 0 && (
-            <div className="relative" ref={popoverRef}>
-              <Button
-                type="button"
-                variant={activeFilters.length > 0 ? "soft" : "outline"}
-                size="sm"
-                onClick={() => setOpen((prev) => !prev)}
-                className="h-9 gap-1.5 text-xs font-medium"
+          {filters.map((filter) => {
+            const selectedOption = filter.options.find((o) => o.value === filter.value)
+            const displayLabel = selectedOption?.label ?? filter.label
+            const isActive =
+              filter.value !== (filter.defaultValue ?? "all") && filter.value !== ""
+
+            return (
+              <Select
+                key={filter.key}
+                value={filter.value}
+                onValueChange={(value) => {
+                  if (value !== null) {
+                    filter.onChange(value)
+                  }
+                }}
               >
-                <SlidersHorizontal className="size-3.5" />
-                <span>Filter</span>
-                {activeFilters.length > 0 && (
-                  <span className="ml-0.5 inline-flex items-center justify-center min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold">
-                    {activeFilters.length}
-                  </span>
-                )}
-              </Button>
-
-              {open && (
-                <div className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-72 rounded-xl border border-border bg-popover p-4 shadow-lg z-40 space-y-3.5 animate-in fade-in zoom-in-95 duration-100">
-                  <div className="flex items-center justify-between border-b border-border/70 pb-2">
-                    <span className="text-xs font-bold text-foreground">
-                      Filter Data
-                    </span>
-                    {activeFilters.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={handleResetAll}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline cursor-pointer"
-                      >
-                        <RotateCcw className="size-3" />
-                        <span>Reset</span>
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="space-y-3">
-                    {filters.map((filter) => (
-                      <div key={filter.key} className="space-y-1">
-                        <label
-                          htmlFor={`filter-${filter.key}`}
-                          className="text-[11px] font-semibold text-muted-foreground block"
-                        >
-                          {filter.label}
-                        </label>
-                        <select
-                          id={`filter-${filter.key}`}
-                          value={filter.value}
-                          onChange={(e) => filter.onChange(e.target.value)}
-                          className="h-8.5 w-full rounded-lg border border-input bg-card px-2.5 text-xs text-foreground focus:outline-hidden focus:ring-2 focus:ring-ring/25 focus:border-ring cursor-pointer"
-                        >
-                          {filter.options.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="pt-2 border-t border-border/70 flex justify-end">
-                    <Button
-                      type="button"
-                      size="xs"
-                      onClick={() => setOpen(false)}
-                      className="text-xs"
+                <SelectTrigger
+                  id={`filter-${filter.key}`}
+                  aria-label={filter.label}
+                  className={cn(
+                    "h-9 w-auto min-w-[140px] max-w-full gap-2 rounded-lg border-input bg-card px-3 text-xs font-medium text-foreground shadow-2xs hover:bg-muted/50 focus-visible:border-primary focus-visible:ring-primary/20",
+                    isActive && "border-primary/40 bg-primary/5 text-foreground"
+                  )}
+                >
+                  <SelectValue className="text-xs whitespace-nowrap">
+                    {() => displayLabel}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent
+                  align="start"
+                  sideOffset={6}
+                  alignItemWithTrigger={false}
+                  className="w-auto min-w-(--anchor-width) max-w-[min(90vw,380px)] rounded-xl border border-border bg-card p-1.5 shadow-lg ring-0"
+                >
+                  {filter.options.map((opt) => (
+                    <SelectItem
+                      key={opt.value}
+                      value={opt.value}
+                      className="cursor-pointer rounded-lg py-2 pr-8 pl-2.5 text-xs font-medium text-foreground data-[highlighted]:bg-muted data-[highlighted]:text-foreground"
                     >
-                      Terapkan
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )
+          })}
+
+          {activeFilters.length > 0 && (
+            <button
+              type="button"
+              onClick={handleResetAll}
+              className="inline-flex h-9 items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer transition-colors"
+              aria-label="Reset filter"
+            >
+              <RotateCcw className="size-3.5" />
+              <span>Reset</span>
+            </button>
           )}
         </div>
 
@@ -193,48 +156,6 @@ export function TableToolbar({
           </div>
         )}
       </div>
-
-      {/* Active Filter Chips */}
-      {activeFilters.length > 0 && (
-        <div
-          className={cn(
-            "flex flex-wrap items-center gap-1.5",
-            align === "right" && "sm:justify-end"
-          )}
-        >
-          <span className="text-[11px] text-muted-foreground mr-0.5">Filter aktif:</span>
-          {activeFilters.map((f) => {
-            const selectedOption = f.options.find((o) => o.value === f.value)
-            return (
-              <span
-                key={f.key}
-                className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-brand-soft px-2.5 py-0.5 text-[11px] font-medium text-brand-deep dark:border-sky-800/60 dark:text-sky-200"
-              >
-                <span>
-                  {f.label}: <strong>{selectedOption?.label ?? f.value}</strong>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => f.onChange(f.defaultValue ?? "all")}
-                  className="hover:text-foreground cursor-pointer ml-0.5"
-                  aria-label={`Hapus filter ${f.label}`}
-                >
-                  <X className="size-3" />
-                </button>
-              </span>
-            )
-          })}
-          {activeFilters.length > 1 && (
-            <button
-              type="button"
-              onClick={handleResetAll}
-              className="text-[11px] text-muted-foreground hover:text-foreground underline ml-1 cursor-pointer"
-            >
-              Reset semua
-            </button>
-          )}
-        </div>
-      )}
     </div>
   )
 }

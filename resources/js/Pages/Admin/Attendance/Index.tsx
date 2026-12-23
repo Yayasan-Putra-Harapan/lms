@@ -227,12 +227,20 @@ export default function AdminAttendance({
                 Rekap Kehadiran per Rombongan Belajar
               </h3>
               <p className="text-xs text-muted-foreground">
-                Tiap kelas dikelola secara mandiri oleh Wali Kelas yang bertugas
+                {activeAcademicYear
+                  ? `Akumulasi presensi ${
+                      activeAcademicYear.nama.toLowerCase().includes("semester")
+                        ? activeAcademicYear.nama
+                        : `Tahun Ajaran ${activeAcademicYear.nama} (${activeAcademicYear.semester})`
+                    } • Dikelola mandiri oleh Wali Kelas`
+                  : "Akumulasi presensi tahun ajaran aktif • Dikelola mandiri oleh Wali Kelas"}
               </p>
             </div>
-            <Badge variant="outline" className="text-xs">
-              {filteredClassRecaps.length} Kelas
-            </Badge>
+            <div className="flex items-center gap-2 shrink-0">
+              <Badge variant="outline" className="text-xs">
+                {filteredClassRecaps.length} Kelas
+              </Badge>
+            </div>
           </div>
 
           <div className="px-5 py-3.5 border-b border-border/80 bg-muted/15">

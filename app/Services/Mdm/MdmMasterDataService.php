@@ -540,17 +540,20 @@ class MdmMasterDataService
             return collect();
         }
 
-        $indexKey = $this->key('student_class_index');
-        $studentClassIndex = array_key_exists($indexKey, $this->memo)
-            ? $this->memo[$indexKey]
-            : ($this->memo[$indexKey] = Cache::get($indexKey));
+        $activeYearId = $this->getActiveAcademicYear()['id'] ?? null;
+        if ($academicYearId !== null && $activeYearId !== null && $academicYearId === $activeYearId) {
+            $indexKey = $this->key('student_class_index');
+            $studentClassIndex = array_key_exists($indexKey, $this->memo)
+                ? $this->memo[$indexKey]
+                : ($this->memo[$indexKey] = Cache::get($indexKey));
 
-        if (is_array($studentClassIndex) && isset($studentClassIndex[$siswaId])) {
-            $kelasIds = $studentClassIndex[$siswaId];
+            if (is_array($studentClassIndex) && isset($studentClassIndex[$siswaId])) {
+                $kelasIds = $studentClassIndex[$siswaId];
 
-            return $this->getClasses(null, $academicYearId)
-                ->whereIn('id', $kelasIds)
-                ->values();
+                return $this->getClasses(null, $academicYearId)
+                    ->whereIn('id', $kelasIds)
+                    ->values();
+            }
         }
 
         $cacheKey = $this->key("student_classes:{$siswaId}:".($academicYearId ?? 'all'));

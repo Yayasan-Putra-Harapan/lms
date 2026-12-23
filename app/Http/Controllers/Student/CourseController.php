@@ -29,8 +29,25 @@ class CourseController extends Controller
 
         $user = $request->user();
         $studentId = $user->mdmStudentId();
-        $activeAcademicYear = $this->mdm->getActiveAcademicYear();
-        $classes = $this->mdm->getStudentClasses($studentId, $activeAcademicYear['id'] ?? null);
+        $academicYears = $this->mdm->getAcademicYears()
+            ->sortByDesc(fn (array $y): array => [(int) $y['is_aktif'], (int) $y['id']])
+            ->values();
+        $activeAcademicYear = $academicYears->firstWhere('is_aktif', true) ?? $academicYears->first();
+        $activeYearId = $activeAcademicYear['id'] ?? null;
+
+        $requestedYear = $request->query('academic_year_id');
+        if ($requestedYear === 'all') {
+            $selectedYearId = null;
+            $selectedYearParam = 'all';
+        } elseif (is_numeric($requestedYear) && $academicYears->contains('id', (int) $requestedYear)) {
+            $selectedYearId = (int) $requestedYear;
+            $selectedYearParam = (string) $selectedYearId;
+        } else {
+            $selectedYearId = $activeYearId;
+            $selectedYearParam = $activeYearId !== null ? (string) $activeYearId : 'all';
+        }
+
+        $classes = $this->mdm->getStudentClasses($studentId, $selectedYearId);
         $classIds = $classes->pluck('id')->all();
         $classesById = $classes->keyBy('id');
         $subjectsById = $this->mdm->getSubjects()->keyBy('id');
@@ -55,7 +72,7 @@ class CourseController extends Controller
                 'topics as published_topics_count' => fn ($q) => $q->where('is_published', true),
             ])
             ->get()
-            ->map(function (ClassSubjectTeacher $course) use ($studentId, $classesById, $subjectsById, $teachersById, $schedulesByCourse): array {
+            ->map(function (ClassSubjectTeacher $course) use ($studentId, $classesById, $subjectsById, $teachersById, $schedulesByCourse, $activeYearId): array {
                 $topicIds = CourseTopic::where('class_subject_teacher_id', $course->id)
                     ->where('is_published', true)
                     ->pluck('id');
@@ -68,6 +85,7 @@ class CourseController extends Controller
                 $subject = $subjectsById->get($course->subject_id);
                 $teacher = $teachersById->get($course->teacher_id);
                 $studentClass = $classesById->get($course->student_class_id);
+                $courseYearId = $studentClass['academic_year_id'] ?? null;
 
                 return [
                     'id' => $course->id,
@@ -75,6 +93,8 @@ class CourseController extends Controller
                     'subject_code' => $subject['code'] ?? '-',
                     'teacher_name' => $teacher['name'] ?? '-',
                     'class_name' => $studentClass['name'] ?? '-',
+                    'academic_year' => $studentClass['academic_year'] ?? null,
+                    'is_archived' => $activeYearId !== null && $courseYearId !== null && (int) $courseYearId !== (int) $activeYearId,
                     'published_topics_count' => $course->published_topics_count,
                     'pending_assignments_count' => max(0, $assignmentIds->count() - $submittedCount),
                     'schedules' => $schedulesByCourse->get("{$course->student_class_id}:{$course->subject_id}", []),
@@ -83,6 +103,13 @@ class CourseController extends Controller
 
         return Inertia::render('Student/Courses/Index', [
             'courses' => $courses,
+            'academicYears' => $academicYears->map(fn (array $y): array => [
+                'id' => $y['id'],
+                'nama' => $y['nama'],
+                'semester' => $y['semester'],
+                'is_aktif' => (bool) $y['is_aktif'],
+            ])->values(),
+            'selectedAcademicYearId' => $selectedYearParam,
         ]);
     }
 
@@ -390,8 +417,14 @@ class CourseController extends Controller
 
     protected function authorizeStudentCourse(int $studentId, ClassSubjectTeacher $course): void
     {
-        $isEnrolled = $this->mdm->getStudentClasses($studentId)
+        $activeYearId = $this->mdm->getActiveAcademicYear()['id'] ?? null;
+        $isEnrolled = $this->mdm->getStudentClasses($studentId, $activeYearId)
             ->contains('id', $course->student_class_id);
+
+        if (! $isEnrolled) {
+            $isEnrolled = $this->mdm->getClassStudents($course->student_class_id)
+                ->contains('id', $studentId);
+        }
 
         if (! $isEnrolled) {
             abort(403, 'Anda tidak terdaftar di kelas untuk mata pelajaran ini.');

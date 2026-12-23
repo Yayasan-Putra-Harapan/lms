@@ -7,6 +7,7 @@ import { Modal } from "@/components/Modal"
 import { ConfirmModal } from "@/components/ConfirmModal"
 import { TableToolbar } from "@/components/TableToolbar"
 import { TablePagination, useTablePagination } from "@/components/TablePagination"
+import { MathSymbolToolbar } from "@/components/MathSymbolToolbar"
 import {
   ArrowLeft,
   Plus,
@@ -81,6 +82,26 @@ export default function QuestionBankShow({ bank, questions = [] }: Props) {
   const [qType, setQType] = React.useState<QuestionItem["type"]>("multiple_choice")
   const [difficulty, setDifficulty] = React.useState<QuestionItem["difficulty"]>("medium")
   const [questionText, setQuestionText] = React.useState("")
+  const questionTextareaRef = React.useRef<HTMLTextAreaElement>(null)
+
+  const handleInsertMathSymbol = (symbol: string) => {
+    const textarea = questionTextareaRef.current
+    if (!textarea) {
+      setQuestionText((prev) => `${prev}${symbol}`)
+      return
+    }
+
+    const start = textarea.selectionStart ?? questionText.length
+    const end = textarea.selectionEnd ?? questionText.length
+    const updated = `${questionText.slice(0, start)}${symbol}${questionText.slice(end)}`
+    setQuestionText(updated)
+
+    requestAnimationFrame(() => {
+      textarea.focus()
+      const cursorPos = start + symbol.length
+      textarea.setSelectionRange(cursorPos, cursorPos)
+    })
+  }
   const [defaultWeight, setDefaultWeight] = React.useState(1)
   const [mediaFile, setMediaFile] = React.useState<File | null>(null)
   const [removeMedia, setRemoveMedia] = React.useState(false)
@@ -515,12 +536,14 @@ export default function QuestionBankShow({ bank, questions = [] }: Props) {
             </div>
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <label className="text-xs font-medium text-foreground">Pertanyaan / Soal *</label>
+            <MathSymbolToolbar onInsert={handleInsertMathSymbol} />
             <textarea
+              ref={questionTextareaRef}
               rows={4}
               required
-              placeholder="Tuliskan teks pertanyaan dengan jelas (mendukung baris baru dan list nomor)..."
+              placeholder="Tuliskan teks pertanyaan dengan jelas (mendukung baris baru, list nomor, dan simbol matematika)..."
               value={questionText}
               onChange={(e) => setQuestionText(e.target.value)}
               className="w-full text-xs p-3 rounded-lg border border-input bg-background resize-y min-h-[100px]"

@@ -61,16 +61,20 @@ export function Modal({
     <Dialog open={isModalOpen} onOpenChange={handleOpenChange}>
       <DialogContent
         showCloseButton={showCloseButton}
-        className={cn(maxWidthMap[maxWidth], className)}
+        className={cn(
+          "flex max-h-[90vh] flex-col overflow-hidden",
+          maxWidthMap[maxWidth],
+          className
+        )}
       >
         {(title || description) && (
-          <DialogHeader>
+          <DialogHeader className="shrink-0">
             {title && <DialogTitle>{title}</DialogTitle>}
             {description && <DialogDescription>{description}</DialogDescription>}
           </DialogHeader>
         )}
-        <div className="py-2">{children}</div>
-        {footer && <DialogFooter>{footer}</DialogFooter>}
+        <div className="min-h-0 flex-1 overflow-y-auto py-2 pr-1">{children}</div>
+        {footer && <DialogFooter className="shrink-0">{footer}</DialogFooter>}
       </DialogContent>
     </Dialog>
   )

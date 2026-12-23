@@ -54,7 +54,7 @@ export function AdminLayout({
       icon: BookOpen,
     },
     {
-      title: "Rekap Presensi Terpadu",
+      title: "Rekap Presensi",
       href: "/admin/attendance",
       icon: CalendarCheck,
     },
@@ -89,7 +89,7 @@ export function AdminLayout({
       icon: BookOpen,
     },
     {
-      title: "Presensi Harian Siswa",
+      title: "Rekap Presensi",
       href: "/admin/attendance",
       icon: CalendarCheck,
     },
