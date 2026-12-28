@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\ClassController as AdminClassController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\SubjectController as AdminSubjectController;
 use App\Http\Controllers\Admin\TeacherController as AdminTeacherController;
+use App\Http\Controllers\Admin\TeacherTrainingController as AdminTeacherTrainingController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\SsoController;
 use App\Http\Controllers\Student\AttendanceController as StudentAttendanceController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\Teacher\EssayGradingController;
 use App\Http\Controllers\Teacher\ExamController as TeacherExamController;
 use App\Http\Controllers\Teacher\LearningController;
 use App\Http\Controllers\Teacher\QuestionBankController;
+use App\Http\Controllers\Teacher\TrainingController as TeacherTrainingController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -76,6 +78,21 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/subjects', [AdminSubjectController::class, 'index'])->name('subjects.index');
 
         Route::get('/attendance', [AdminAttendanceController::class, 'index'])->name('attendance.index');
+
+        // Pelatihan & Evaluasi Guru
+        Route::get('/trainings', [AdminTeacherTrainingController::class, 'index'])->name('trainings.index');
+        Route::post('/trainings', [AdminTeacherTrainingController::class, 'store'])->name('trainings.store');
+        Route::get('/trainings/{training}', [AdminTeacherTrainingController::class, 'show'])->name('trainings.show');
+        Route::put('/trainings/{training}', [AdminTeacherTrainingController::class, 'update'])->name('trainings.update');
+        Route::delete('/trainings/{training}', [AdminTeacherTrainingController::class, 'destroy'])->name('trainings.destroy');
+        Route::post('/trainings/{training}/modules', [AdminTeacherTrainingController::class, 'storeModule'])->name('trainings.modules.store');
+        Route::put('/trainings/modules/{module}', [AdminTeacherTrainingController::class, 'updateModule'])->name('trainings.modules.update');
+        Route::delete('/trainings/modules/{module}', [AdminTeacherTrainingController::class, 'destroyModule'])->name('trainings.modules.destroy');
+        Route::post('/trainings/modules/{module}/materials', [AdminTeacherTrainingController::class, 'storeMaterial'])->name('trainings.materials.store');
+        Route::put('/trainings/materials/{material}', [AdminTeacherTrainingController::class, 'updateMaterial'])->name('trainings.materials.update');
+        Route::delete('/trainings/materials/{material}', [AdminTeacherTrainingController::class, 'destroyMaterial'])->name('trainings.materials.destroy');
+        Route::get('/trainings/materials/{material}/file', [AdminTeacherTrainingController::class, 'downloadMaterial'])->name('trainings.materials.file');
+        Route::post('/trainings/{training}/participants', [AdminTeacherTrainingController::class, 'syncParticipants'])->name('trainings.participants.sync');
     });
 
     // Guru / Pengawas
@@ -129,6 +146,12 @@ Route::middleware(['auth'])->group(function () {
         // Koreksi Esai
         Route::get('/essay-grading/{exam}', [EssayGradingController::class, 'show'])->name('essay-grading.show');
         Route::post('/essay-grading/attempts/{attempt}', [EssayGradingController::class, 'gradeAttempt'])->name('essay-grading.grade');
+
+        // Pelatihan & Evaluasi Guru
+        Route::get('/trainings', [TeacherTrainingController::class, 'index'])->name('trainings.index');
+        Route::get('/trainings/{training}', [TeacherTrainingController::class, 'show'])->name('trainings.show');
+        Route::get('/trainings/materials/{material}/file', [TeacherTrainingController::class, 'downloadMaterial'])->name('trainings.materials.file');
+        Route::post('/trainings/materials/{material}/toggle-complete', [TeacherTrainingController::class, 'toggleMaterialCompletion'])->name('trainings.materials.toggle-complete');
     });
 
     // Siswa

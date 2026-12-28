@@ -10,6 +10,7 @@ import {
   CalendarCheck,
   FileSpreadsheet,
   Building2,
+  Presentation,
 } from "lucide-react"
 import { PageProps } from "@/types"
 
@@ -59,6 +60,11 @@ export function AdminLayout({
       icon: CalendarCheck,
     },
     {
+      title: "Pelatihan Guru",
+      href: "/admin/trainings",
+      icon: Presentation,
+    },
+    {
       title: "Kalkulasi Nilai",
       href: "#",
       icon: FileSpreadsheet,
@@ -92,6 +98,11 @@ export function AdminLayout({
       title: "Rekap Presensi",
       href: "/admin/attendance",
       icon: CalendarCheck,
+    },
+    {
+      title: "Pelatihan Guru",
+      href: "/admin/trainings",
+      icon: Presentation,
     },
     {
       title: "Kalkulasi Nilai",

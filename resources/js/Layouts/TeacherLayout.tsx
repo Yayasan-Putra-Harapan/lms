@@ -7,6 +7,7 @@ import {
   BookOpen,
   Activity,
   Award,
+  Presentation,
 } from "lucide-react"
 
 export interface TeacherLayoutProps {
@@ -49,6 +50,11 @@ export function TeacherLayout({
       title: "Ujian dan Latihan",
       href: "/teacher/exams",
       icon: BookOpen,
+    },
+    {
+      title: "Pelatihan & Evaluasi",
+      href: "/teacher/trainings",
+      icon: Presentation,
     },
     {
       title: "Monitoring CBT",
