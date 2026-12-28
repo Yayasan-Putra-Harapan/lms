@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\AttendanceStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
-use App\Models\AttendanceRecord;
 use App\Services\Mdm\MdmMasterDataService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -41,16 +40,26 @@ class AttendanceController extends Controller
             ])
             ->values();
 
+        $startDate = $this->normalizeDate($request->query('start_date'));
+        $endDate = $this->normalizeDate($request->query('end_date'));
+
+        if ($startDate && $endDate && $startDate > $endDate) {
+            [$startDate, $endDate] = [$endDate, $startDate];
+        }
+
         $classes = $this->mdm->getClasses($selectedSchoolId, $activeYear['id'] ?? null);
         $classIds = $classes->pluck('id')->all();
         $classesMap = $classes->keyBy('id');
         $teachersMap = $this->mdm->getTeachers()->keyBy('id');
         $studentsByClass = $this->mdm->getClassStudentsBatch($classIds);
 
-        $attendancesByClass = Attendance::with('records')
+        $filteredAttendances = Attendance::with('records')
             ->whereIn('student_class_id', $classIds)
-            ->get()
-            ->groupBy('student_class_id');
+            ->when($startDate !== null, fn ($q) => $q->whereDate('date', '>=', $startDate))
+            ->when($endDate !== null, fn ($q) => $q->whereDate('date', '<=', $endDate))
+            ->get();
+
+        $attendancesByClass = $filteredAttendances->groupBy('student_class_id');
 
         $classRecaps = $classes->map(function (array $cls) use ($attendancesByClass, $studentsByClass) {
             $attendances = $attendancesByClass->get($cls['id'], collect());
@@ -81,28 +90,20 @@ class AttendanceController extends Controller
             ];
         })->values();
 
-        $totalSessionsAll = Attendance::whereIn('student_class_id', $classIds)->count();
-        $totalAllRecords = AttendanceRecord::whereHas('attendance', fn ($q) => $q->whereIn('student_class_id', $classIds))->count();
-        $totalPresentAll = AttendanceRecord::where('status', AttendanceStatus::Present->value)
-            ->whereHas('attendance', fn ($q) => $q->whereIn('student_class_id', $classIds))
-            ->count();
-        $totalSickAll = AttendanceRecord::where('status', AttendanceStatus::Sick->value)
-            ->whereHas('attendance', fn ($q) => $q->whereIn('student_class_id', $classIds))
-            ->count();
-        $totalPermitAll = AttendanceRecord::where('status', AttendanceStatus::Permit->value)
-            ->whereHas('attendance', fn ($q) => $q->whereIn('student_class_id', $classIds))
-            ->count();
-        $totalAbsentAll = AttendanceRecord::where('status', AttendanceStatus::Absent->value)
-            ->whereHas('attendance', fn ($q) => $q->whereIn('student_class_id', $classIds))
-            ->count();
+        $allRecordsFiltered = $filteredAttendances->flatMap->records;
+        $totalSessionsAll = $filteredAttendances->count();
+        $totalAllRecords = $allRecordsFiltered->count();
+        $totalPresentAll = $allRecordsFiltered->where('status', AttendanceStatus::Present)->count();
+        $totalSickAll = $allRecordsFiltered->where('status', AttendanceStatus::Sick)->count();
+        $totalPermitAll = $allRecordsFiltered->where('status', AttendanceStatus::Permit)->count();
+        $totalAbsentAll = $allRecordsFiltered->where('status', AttendanceStatus::Absent)->count();
 
         $overallRate = $totalAllRecords > 0 ? round(($totalPresentAll / $totalAllRecords) * 100) : 100;
 
-        $recentSessions = Attendance::with('records')
-            ->whereIn('student_class_id', $classIds)
-            ->orderByDesc('date')
+        $recentSessions = $filteredAttendances
+            ->sortByDesc(fn (Attendance $att) => $att->date->toDateString())
             ->take(10)
-            ->get()
+            ->values()
             ->map(function (Attendance $att) use ($classesMap, $teachersMap) {
                 $cls = $classesMap->get($att->student_class_id);
                 $teacher = $teachersMap->get($att->homeroom_teacher_id);
@@ -144,6 +145,24 @@ class AttendanceController extends Controller
                 'nama' => $activeYear['nama'],
                 'semester' => $activeYear['semester'],
             ] : null,
+            'filters' => [
+                'start_date' => $startDate ?? '',
+                'end_date' => $endDate ?? '',
+            ],
         ]);
+    }
+
+    private function normalizeDate(mixed $value): ?string
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return null;
+        }
+
+        $trimmed = trim($value);
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $trimmed) !== 1) {
+            return null;
+        }
+
+        return $trimmed;
     }
 }

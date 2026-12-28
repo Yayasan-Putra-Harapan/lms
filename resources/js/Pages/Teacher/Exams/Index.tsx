@@ -14,7 +14,6 @@ import {
   FileQuestion,
   Users,
   ArrowRight,
-  KeyRound,
   Search,
 } from "lucide-react"
 
@@ -42,8 +41,6 @@ interface ExamItem {
   topic_title: string | null
   formatted_schedule: string
   duration_minutes: number
-  require_token: boolean
-  token: string | null
   questions_count: number
   attempts_count: number
 }
@@ -106,7 +103,6 @@ export default function TeacherExamsIndex({ exams = [], courses = [] }: Props) {
     start_at: formatLocalDateTime(defaultStart),
     end_at: formatLocalDateTime(defaultEnd),
     duration_minutes: 60,
-    require_token: false,
     shuffle_questions: true,
     shuffle_options: true,
     show_result_after_submit: true,
@@ -217,12 +213,6 @@ export default function TeacherExamsIndex({ exams = [], courses = [] }: Props) {
                       >
                         {statusBadges[exam.status].label}
                       </span>
-                      {exam.require_token && exam.token && (
-                        <Badge variant="secondary" className="text-[10px] font-mono gap-1">
-                          <KeyRound className="size-2.5" />
-                          {exam.token}
-                        </Badge>
-                      )}
                     </div>
                   </div>
 
@@ -412,14 +402,6 @@ export default function TeacherExamsIndex({ exams = [], courses = [] }: Props) {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.data.require_token}
-                onChange={(e) => form.setData("require_token", e.target.checked)}
-              />
-              <span>Wajibkan Token Ujian</span>
-            </label>
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"

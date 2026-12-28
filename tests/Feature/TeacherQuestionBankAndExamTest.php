@@ -250,7 +250,7 @@ class TeacherQuestionBankAndExamTest extends TestCase
             'rubric' => 'Sebutkan bebas dari penjajahan',
         ]);
 
-        // 1. Create Exam with token required
+        // 1. Create Exam
         $this->actingAs($this->teacher)->post(route('teacher.exams.store'), [
             'class_subject_teacher_id' => $this->course->id,
             'title' => 'UTS Matematika',
@@ -258,13 +258,14 @@ class TeacherQuestionBankAndExamTest extends TestCase
             'start_at' => now()->subHour()->format('Y-m-d\TH:i'),
             'end_at' => now()->addHours(2)->format('Y-m-d\TH:i'),
             'duration_minutes' => 60,
-            'require_token' => true,
             'shuffle_questions' => false,
             'shuffle_options' => false,
             'show_result_after_submit' => true,
         ]);
 
         $exam = Exam::firstOrFail();
+        $this->assertFalse($exam->require_token);
+        $this->assertNull($exam->token);
 
         // Cannot publish with 0 questions
         $this->actingAs($this->teacher)->put(route('teacher.exams.update', $exam->id), [
@@ -273,7 +274,6 @@ class TeacherQuestionBankAndExamTest extends TestCase
             'start_at' => $exam->start_at->format('Y-m-d\TH:i'),
             'end_at' => $exam->end_at->format('Y-m-d\TH:i'),
             'duration_minutes' => 60,
-            'require_token' => true,
             'status' => 'published',
         ])->assertSessionHas('error');
 
@@ -297,21 +297,15 @@ class TeacherQuestionBankAndExamTest extends TestCase
             'start_at' => $exam->start_at->format('Y-m-d\TH:i'),
             'end_at' => $exam->end_at->format('Y-m-d\TH:i'),
             'duration_minutes' => 60,
-            'require_token' => true,
             'status' => 'published',
         ])->assertSessionHas('success');
 
         $exam->refresh();
 
-        // 3. Student attempts exam — invalid token rejected
-        $this->actingAs($this->student)->post(route('student.cbt.start', $exam->id), [
-            'token' => 'WRONG1',
-        ])->assertSessionHasErrors('token');
-
-        // Valid token accepted
-        $this->actingAs($this->student)->post(route('student.cbt.start', $exam->id), [
-            'token' => $exam->token,
-        ])->assertRedirect(route('student.cbt.attempt', $exam->id));
+        // 3. Student starts exam directly according to schedule & published status (no token)
+        $this->actingAs($this->student)
+            ->post(route('student.cbt.start', $exam->id))
+            ->assertRedirect(route('student.cbt.attempt', $exam->id));
 
         $attempt = ExamAttempt::where('exam_id', $exam->id)->where('student_id', $this->student->mdmStudentId())->firstOrFail();
         $eqMc = $exam->questions()->where('type', 'multiple_choice')->firstOrFail();
@@ -454,7 +448,7 @@ class TeacherQuestionBankAndExamTest extends TestCase
         $this->assertDatabaseMissing('question_banks', ['id' => $bank->id]);
     }
 
-    public function test_exam_random_draw_detach_token_regeneration_and_delete(): void
+    public function test_exam_random_draw_detach_and_delete(): void
     {
         $bank = QuestionBank::create([
             'teacher_id' => $this->teacher->mdmTeacherId(),
@@ -524,14 +518,6 @@ class TeacherQuestionBankAndExamTest extends TestCase
             ->assertSessionHas('success');
         $this->assertEquals(2, $exam->questions()->count());
         $this->assertEquals(5, $bank->questions()->count());
-
-        // Regenerate token
-        $this->actingAs($this->teacher)
-            ->post(route('teacher.exams.token', $exam->id))
-            ->assertSessionHas('success');
-        $exam->refresh();
-        $this->assertNotSame('OLD123', $exam->token);
-        $this->assertSame(6, strlen((string) $exam->token));
 
         // Delete exam
         $this->actingAs($this->otherTeacher)->delete(route('teacher.exams.destroy', $exam->id))->assertStatus(403);

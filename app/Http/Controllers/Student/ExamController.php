@@ -66,7 +66,6 @@ class ExamController extends Controller
                     'formatted_schedule' => $exam->start_at?->translatedFormat('d M Y, H:i').' - '.$exam->end_at?->translatedFormat('d M Y, H:i'),
                     'duration_minutes' => $exam->duration_minutes,
                     'questions_count' => $exam->questions_count,
-                    'require_token' => $exam->require_token,
                     'is_open' => $isOpen,
                     'is_upcoming' => $exam->status === 'published' && $now->lt($exam->start_at),
                     'attempt_status' => $attempt?->status ?? 'not_started',
@@ -105,13 +104,6 @@ class ExamController extends Controller
 
         if ($exam->status !== 'published' || now()->lt($exam->start_at) || now()->gt($exam->end_at)) {
             return back()->with('error', 'Ujian belum dibuka atau jadwal ujian sudah berakhir.');
-        }
-
-        if ($exam->require_token) {
-            $inputToken = strtoupper(trim((string) $request->input('token', '')));
-            if ($inputToken === '' || $inputToken !== strtoupper((string) $exam->token)) {
-                return back()->withErrors(['token' => 'Token ujian tidak valid. Silakan periksa kembali kode dari pengawas.']);
-            }
         }
 
         $questionIds = $exam->cachedQuestions()->keys()->all();
@@ -320,7 +312,8 @@ class ExamController extends Controller
 
     protected function authorizeStudentAccess(int $studentId, Exam $exam): void
     {
-        $isEnrolled = $this->mdm->getStudentClasses($studentId)
+        $activeAcademicYear = $this->mdm->getActiveAcademicYear();
+        $isEnrolled = $this->mdm->getStudentClasses($studentId, $activeAcademicYear['id'] ?? null)
             ->contains('id', $exam->classSubjectTeacher->student_class_id);
 
         if (! $isEnrolled) {

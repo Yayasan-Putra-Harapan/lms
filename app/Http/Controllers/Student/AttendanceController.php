@@ -65,7 +65,7 @@ class AttendanceController extends Controller
         $formattedRecords = $records->map(function (AttendanceRecord $rec) use ($teachersById): array {
             $att = $rec->attendance;
             $statusEnum = $rec->status instanceof AttendanceStatus ? $rec->status : AttendanceStatus::tryFrom($rec->status);
-            $teacher = $teachersById->get($att->teacher_id);
+            $teacher = $teachersById->get($att->homeroom_teacher_id);
 
             return [
                 'id' => $rec->id,

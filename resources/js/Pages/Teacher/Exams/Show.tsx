@@ -20,8 +20,6 @@ import {
   Plus,
   Shuffle,
   Trash2,
-  KeyRound,
-  RefreshCw,
   CheckCircle2,
   FileQuestion,
   PenLine,
@@ -75,8 +73,6 @@ interface Props {
     end_at: string
     formatted_schedule: string
     duration_minutes: number
-    require_token: boolean
-    token: string | null
     shuffle_questions: boolean
     shuffle_options: boolean
     show_result_after_submit: boolean
@@ -152,7 +148,6 @@ export default function TeacherExamShow({
     start_at: exam.start_at,
     end_at: exam.end_at,
     duration_minutes: exam.duration_minutes,
-    require_token: exam.require_token,
     shuffle_questions: exam.shuffle_questions,
     shuffle_options: exam.shuffle_options,
     show_result_after_submit: exam.show_result_after_submit,
@@ -225,22 +220,6 @@ export default function TeacherExamShow({
           </Link>
 
           <div className="flex items-center gap-2 flex-wrap">
-            {exam.require_token && (
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-card border border-border text-xs">
-                <KeyRound className="size-3.5 text-primary" />
-                <span className="text-muted-foreground">Token:</span>
-                <strong className="font-mono text-foreground">{exam.token}</strong>
-                <button
-                  type="button"
-                  onClick={() => router.post(`/teacher/exams/${exam.id}/token`)}
-                  className="text-muted-foreground hover:text-foreground ml-1 cursor-pointer"
-                  title="Buat ulang token"
-                >
-                  <RefreshCw className="size-3" />
-                </button>
-              </div>
-            )}
-
             <Button
               size="sm"
               variant={exam.status === "published" ? "outline" : "default"}
@@ -587,14 +566,6 @@ export default function TeacherExamShow({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs pt-1">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={settingsForm.data.require_token}
-                  onChange={(e) => settingsForm.setData("require_token", e.target.checked)}
-                />
-                <span>Wajibkan Token Ujian</span>
-              </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"

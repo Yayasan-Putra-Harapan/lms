@@ -83,6 +83,10 @@ interface AdminAttendanceProps {
     nama: string
     semester: string
   } | null
+  filters?: {
+    start_date: string
+    end_date: string
+  }
 }
 
 export default function AdminAttendance({
@@ -93,15 +97,79 @@ export default function AdminAttendance({
   classRecaps = [],
   recentSessions = [],
   activeAcademicYear,
+  filters,
 }: AdminAttendanceProps) {
   const [searchTerm, setSearchTerm] = React.useState("")
+  const [startDate, setStartDate] = React.useState(filters?.start_date ?? "")
+  const [endDate, setEndDate] = React.useState(filters?.end_date ?? "")
+
+  React.useEffect(() => {
+    setStartDate(filters?.start_date ?? "")
+    setEndDate(filters?.end_date ?? "")
+  }, [filters?.start_date, filters?.end_date])
+
+  const buildQueryParams = (overrides?: {
+    school_id?: string | null
+    start_date?: string
+    end_date?: string
+  }) => {
+    const params: Record<string, string> = {}
+    const sid = overrides && "school_id" in overrides
+      ? overrides.school_id
+      : selectedSchoolId ? String(selectedSchoolId) : ""
+    const sd = overrides && "start_date" in overrides ? (overrides.start_date ?? "") : startDate
+    const ed = overrides && "end_date" in overrides ? (overrides.end_date ?? "") : endDate
+
+    if (sid) params.school_id = sid
+    if (sd) params.start_date = sd
+    if (ed) params.end_date = ed
+    return params
+  }
 
   const handleSchoolChange = (schoolId: string) => {
     router.get(
       "/admin/attendance",
-      schoolId ? { school_id: schoolId } : {},
+      buildQueryParams({ school_id: schoolId || null }),
       { preserveState: true, preserveScroll: true }
     )
+  }
+
+  const handleApplyDateFilter = (e: React.FormEvent) => {
+    e.preventDefault()
+    router.get(
+      "/admin/attendance",
+      buildQueryParams({ start_date: startDate, end_date: endDate }),
+      { preserveState: true, preserveScroll: true }
+    )
+  }
+
+  const handleResetDateFilter = () => {
+    setStartDate("")
+    setEndDate("")
+    router.get(
+      "/admin/attendance",
+      buildQueryParams({ start_date: "", end_date: "" }),
+      { preserveState: true, preserveScroll: true }
+    )
+  }
+
+  const hasDateFilter = Boolean(filters?.start_date || filters?.end_date)
+  const formatPeriodLabel = () => {
+    if (filters?.start_date && filters?.end_date) {
+      return `Periode ${filters.start_date} s/d ${filters.end_date}`
+    }
+    if (filters?.start_date) {
+      return `Mulai ${filters.start_date}`
+    }
+    if (filters?.end_date) {
+      return `Hingga ${filters.end_date}`
+    }
+    if (activeAcademicYear) {
+      return activeAcademicYear.nama.toLowerCase().includes("semester")
+        ? activeAcademicYear.nama
+        : `Tahun Ajaran ${activeAcademicYear.nama} (${activeAcademicYear.semester})`
+    }
+    return "tahun ajaran aktif"
   }
 
   const filteredClassRecaps = React.useMemo(() => {
@@ -227,13 +295,7 @@ export default function AdminAttendance({
                 Rekap Kehadiran per Rombongan Belajar
               </h3>
               <p className="text-xs text-muted-foreground">
-                {activeAcademicYear
-                  ? `Akumulasi presensi ${
-                      activeAcademicYear.nama.toLowerCase().includes("semester")
-                        ? activeAcademicYear.nama
-                        : `Tahun Ajaran ${activeAcademicYear.nama} (${activeAcademicYear.semester})`
-                    } • Dikelola mandiri oleh Wali Kelas`
-                  : "Akumulasi presensi tahun ajaran aktif • Dikelola mandiri oleh Wali Kelas"}
+                Akumulasi presensi {formatPeriodLabel()} • Dikelola mandiri oleh Wali Kelas
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -264,7 +326,53 @@ export default function AdminAttendance({
                     ]
                   : []
               }
-              onResetFilters={() => handleSchoolFilterChange("all")}
+              onResetFilters={() => {
+                setStartDate("")
+                setEndDate("")
+                router.get(
+                  "/admin/attendance",
+                  {},
+                  { preserveState: true, preserveScroll: true }
+                )
+              }}
+              rightActions={
+                <form
+                  onSubmit={handleApplyDateFilter}
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="date"
+                      aria-label="Tanggal Mulai"
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                      className="h-9 rounded-lg border border-input bg-card px-2.5 text-xs text-foreground shadow-2xs focus:outline-hidden focus:ring-2 focus:ring-ring/25 focus:border-ring"
+                    />
+                    <span className="text-xs text-muted-foreground">s/d</span>
+                    <input
+                      type="date"
+                      aria-label="Tanggal Selesai"
+                      value={endDate}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      className="h-9 rounded-lg border border-input bg-card px-2.5 text-xs text-foreground shadow-2xs focus:outline-hidden focus:ring-2 focus:ring-ring/25 focus:border-ring"
+                    />
+                  </div>
+                  <Button type="submit" size="sm" variant="outline" className="h-9 text-xs font-medium">
+                    Terapkan
+                  </Button>
+                  {hasDateFilter && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={handleResetDateFilter}
+                      className="h-9 text-xs text-muted-foreground hover:text-foreground"
+                    >
+                      Reset Tanggal
+                    </Button>
+                  )}
+                </form>
+              }
             />
           </div>
 

@@ -212,6 +212,42 @@ class AttendanceTest extends TestCase
             ->has('summary')
             ->has('classRecaps')
             ->has('recentSessions')
+            ->has('filters')
+        );
+    }
+
+    public function test_admin_can_filter_attendance_recaps_by_date_range(): void
+    {
+        $early = Attendance::create([
+            'student_class_id' => 300,
+            'academic_year_id' => 1,
+            'homeroom_teacher_id' => 100,
+            'date' => '2026-12-01',
+            'notes' => 'Sesi awal',
+        ]);
+        $early->records()->create(['student_id' => 200, 'status' => 'absent']);
+
+        $mid = Attendance::create([
+            'student_class_id' => 300,
+            'academic_year_id' => 1,
+            'homeroom_teacher_id' => 100,
+            'date' => '2026-12-15',
+            'notes' => 'Sesi tengah',
+        ]);
+        $mid->records()->create(['student_id' => 200, 'status' => 'present']);
+
+        $response = $this->actingAs($this->adminYayasan)->get('/admin/attendance?start_date=2026-12-10&end_date=2026-12-20');
+
+        $response->assertStatus(200);
+        $response->assertInertia(fn (Assert $page) => $page
+            ->component('Admin/Attendance/Index')
+            ->where('filters.start_date', '2026-12-10')
+            ->where('filters.end_date', '2026-12-20')
+            ->where('summary.total_sessions', 1)
+            ->where('summary.total_present', 1)
+            ->where('summary.total_absent', 0)
+            ->has('recentSessions', 1)
+            ->where('recentSessions.0.date', '2026-12-15')
         );
     }
 }

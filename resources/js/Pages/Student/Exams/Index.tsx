@@ -6,7 +6,7 @@ import { Badge } from "@/components/Badge"
 import { Modal } from "@/components/Modal"
 import { TableToolbar } from "@/components/TableToolbar"
 import { TablePagination, useTablePagination } from "@/components/TablePagination"
-import { Calendar, Clock, FileQuestion, KeyRound, PlayCircle } from "lucide-react"
+import { Calendar, Clock, FileQuestion, PlayCircle } from "lucide-react"
 
 interface StudentExamItem {
   id: number
@@ -17,7 +17,6 @@ interface StudentExamItem {
   formatted_schedule: string
   duration_minutes: number
   questions_count: number
-  require_token: boolean
   is_open: boolean
   is_upcoming: boolean
   attempt_status: "not_started" | "in_progress" | "needs_essay_grading" | "graded"
@@ -37,7 +36,6 @@ export default function StudentExamsIndex({ exams = [] }: { exams: StudentExamIt
   const [categoryFilter, setCategoryFilter] = React.useState<string>("all")
   const [statusFilter, setStatusFilter] = React.useState<string>("all")
   const [selectedExam, setSelectedExam] = React.useState<StudentExamItem | null>(null)
-  const [tokenInput, setTokenInput] = React.useState("")
   const [starting, setStarting] = React.useState(false)
 
   const filteredExams = React.useMemo(() => {
@@ -68,7 +66,6 @@ export default function StudentExamsIndex({ exams = [] }: { exams: StudentExamIt
       return
     }
     setSelectedExam(exam)
-    setTokenInput("")
   }
 
   const handleConfirmStart = (e: React.FormEvent) => {
@@ -77,7 +74,7 @@ export default function StudentExamsIndex({ exams = [] }: { exams: StudentExamIt
     setStarting(true)
     router.post(
       `/student/cbt/${selectedExam.id}/start`,
-      { token: tokenInput },
+      {},
       {
         onFinish: () => setStarting(false),
       }
@@ -195,13 +192,7 @@ export default function StudentExamsIndex({ exams = [] }: { exams: StudentExamIt
               </div>
 
               <div className="pt-3 border-t border-border/60 flex items-center justify-between">
-                {exam.require_token ? (
-                  <span className="text-[11px] text-muted-foreground inline-flex items-center gap-1">
-                    <KeyRound className="size-3" /> Memerlukan Token
-                  </span>
-                ) : (
-                  <span className="text-[11px] text-muted-foreground">Akses Langsung</span>
-                )}
+                <span className="text-[11px] text-muted-foreground">Akses sesuai jadwal ujian</span>
 
                 {exam.attempt_status === "not_started" && exam.is_open && (
                   <Button size="xs" onClick={() => handleOpenStart(exam)} className="gap-1.5 text-xs font-semibold">
@@ -243,7 +234,7 @@ export default function StudentExamsIndex({ exams = [] }: { exams: StudentExamIt
       )}
       </div>
 
-      {/* Modal Konfirmasi & Token Masuk Ujian */}
+      {/* Modal Konfirmasi Masuk Ujian */}
       <Modal
         open={!!selectedExam}
         onClose={() => setSelectedExam(null)}
@@ -261,20 +252,6 @@ export default function StudentExamsIndex({ exams = [] }: { exams: StudentExamIt
             </div>
             <div>• Waktu berjalan otomatis sejak Anda menekan tombol Mulai.</div>
           </div>
-
-          {selectedExam?.require_token && (
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-foreground">Masukkan Token Ujian *</label>
-              <input
-                type="text"
-                required
-                placeholder="Contoh: A1B2C3"
-                value={tokenInput}
-                onChange={(e) => setTokenInput(e.target.value.toUpperCase())}
-                className="w-full text-sm font-mono tracking-widest uppercase px-3 py-2 rounded-lg border border-input bg-background"
-              />
-            </div>
-          )}
 
           <div className="flex justify-end gap-2 pt-3 border-t border-border">
             <Button type="button" variant="outline" size="sm" onClick={() => setSelectedExam(null)}>

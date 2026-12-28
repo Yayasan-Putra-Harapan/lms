@@ -122,7 +122,6 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/exams/{exam}', [TeacherExamController::class, 'show'])->name('exams.show');
         Route::put('/exams/{exam}', [TeacherExamController::class, 'update'])->name('exams.update');
         Route::delete('/exams/{exam}', [TeacherExamController::class, 'destroy'])->name('exams.destroy');
-        Route::post('/exams/{exam}/token', [TeacherExamController::class, 'regenerateToken'])->name('exams.token');
         Route::post('/exams/{exam}/questions/attach', [TeacherExamController::class, 'attachQuestions'])->name('exams.questions.attach');
         Route::post('/exams/{exam}/questions/random', [TeacherExamController::class, 'drawRandomQuestions'])->name('exams.questions.random');
         Route::delete('/exams/questions/{examQuestion}', [TeacherExamController::class, 'detachQuestion'])->name('exams.questions.detach');

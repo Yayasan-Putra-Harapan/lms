@@ -14,7 +14,6 @@ use App\Services\Mdm\MdmMasterDataService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -89,8 +88,6 @@ class ExamController extends Controller
                     'end_at' => $exam->end_at?->format('Y-m-d\TH:i'),
                     'formatted_schedule' => $exam->start_at?->translatedFormat('d M Y, H:i').' - '.$exam->end_at?->translatedFormat('d M Y, H:i'),
                     'duration_minutes' => $exam->duration_minutes,
-                    'require_token' => $exam->require_token,
-                    'token' => $exam->token,
                     'questions_count' => $exam->questions_count,
                     'attempts_count' => $exam->attempts_count,
                 ];
@@ -120,7 +117,6 @@ class ExamController extends Controller
             'start_at' => ['required', 'date'],
             'end_at' => ['required', 'date', 'after:start_at'],
             'duration_minutes' => ['required', 'integer', 'min:5', 'max:360'],
-            'require_token' => ['nullable', 'boolean'],
             'shuffle_questions' => ['nullable', 'boolean'],
             'shuffle_options' => ['nullable', 'boolean'],
             'show_result_after_submit' => ['nullable', 'boolean'],
@@ -132,7 +128,6 @@ class ExamController extends Controller
         }
 
         $activeYearId = $this->mdm->getActiveAcademicYear()['id'] ?? null;
-        $requireToken = (bool) ($validated['require_token'] ?? false);
 
         $exam = Exam::create([
             'class_subject_teacher_id' => $course->id,
@@ -145,8 +140,8 @@ class ExamController extends Controller
             'start_at' => $validated['start_at'],
             'end_at' => $validated['end_at'],
             'duration_minutes' => $validated['duration_minutes'],
-            'require_token' => $requireToken,
-            'token' => $requireToken ? strtoupper(Str::random(6)) : null,
+            'require_token' => false,
+            'token' => null,
             'shuffle_questions' => (bool) ($validated['shuffle_questions'] ?? true),
             'shuffle_options' => (bool) ($validated['shuffle_options'] ?? true),
             'show_result_after_submit' => (bool) ($validated['show_result_after_submit'] ?? false),
@@ -234,8 +229,6 @@ class ExamController extends Controller
                 'end_at' => $exam->end_at?->format('Y-m-d\TH:i'),
                 'formatted_schedule' => $exam->start_at?->translatedFormat('d M Y, H:i').' - '.$exam->end_at?->translatedFormat('d M Y, H:i'),
                 'duration_minutes' => $exam->duration_minutes,
-                'require_token' => $exam->require_token,
-                'token' => $exam->token,
                 'shuffle_questions' => $exam->shuffle_questions,
                 'shuffle_options' => $exam->shuffle_options,
                 'show_result_after_submit' => $exam->show_result_after_submit,
@@ -280,7 +273,6 @@ class ExamController extends Controller
             'start_at' => ['required', 'date'],
             'end_at' => ['required', 'date', 'after:start_at'],
             'duration_minutes' => ['required', 'integer', 'min:5', 'max:360'],
-            'require_token' => ['nullable', 'boolean'],
             'shuffle_questions' => ['nullable', 'boolean'],
             'shuffle_options' => ['nullable', 'boolean'],
             'show_result_after_submit' => ['nullable', 'boolean'],
@@ -291,9 +283,6 @@ class ExamController extends Controller
             return back()->with('error', 'Ujian tidak dapat dipublikasikan sebelum memiliki minimal 1 soal.');
         }
 
-        $requireToken = (bool) ($validated['require_token'] ?? false);
-        $token = $requireToken ? ($exam->token ?: strtoupper(Str::random(6))) : null;
-
         $exam->update([
             'course_topic_id' => $validated['course_topic_id'] ?? null,
             'title' => $validated['title'],
@@ -302,8 +291,8 @@ class ExamController extends Controller
             'start_at' => $validated['start_at'],
             'end_at' => $validated['end_at'],
             'duration_minutes' => $validated['duration_minutes'],
-            'require_token' => $requireToken,
-            'token' => $token,
+            'require_token' => false,
+            'token' => null,
             'shuffle_questions' => (bool) ($validated['shuffle_questions'] ?? true),
             'shuffle_options' => (bool) ($validated['shuffle_options'] ?? true),
             'show_result_after_submit' => (bool) ($validated['show_result_after_submit'] ?? false),
@@ -311,23 +300,6 @@ class ExamController extends Controller
         ]);
 
         return back()->with('success', 'Konfigurasi sesi ujian berhasil diperbarui.');
-    }
-
-    /**
-     * Regenerate 6-character exam token.
-     */
-    public function regenerateToken(Request $request, Exam $exam): RedirectResponse
-    {
-        if ($exam->classSubjectTeacher->teacher_id !== $request->user()->mdmTeacherId()) {
-            abort(403, 'Akses ditolak.');
-        }
-
-        $exam->update([
-            'require_token' => true,
-            'token' => strtoupper(Str::random(6)),
-        ]);
-
-        return back()->with('success', 'Token ujian berhasil diperbarui.');
     }
 
     /**
